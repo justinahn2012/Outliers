@@ -2462,7 +2462,7 @@ function updateFragments(dt) {
       PROG.frags = PROG.frags || []; PROG.frags.push(f.id); saveProgress(); G.stats.frags = (G.stats.frags || 0) + 1;
       gainXP(45, _v2.set(f.x, 1.2, f.z)); sfx.levelUp(); G.glitch = Math.max(G.glitch, 0.25);
       num(_v2.set(f.x, 2.2, f.z), 'MEMORY RECOVERED', 'psi', 1.0);
-      DLG.q.unshift({ w: 'memory', t: f.text });
+      DLG.q.unshift({ w: 'memory', t: f.text.replace('{RUNS}', words(PROG.runs || 41)).replace(/(^|\. )([a-z])/g, (m, a, c) => a + c.toUpperCase()) });   // REM's tally of runs (the arm counts losses)
       if (!G.saidFrag && fragCount() === 1) { G.saidFrag = true; sayList(CHAPTER.firstFragment); }
     }
   }
@@ -2515,7 +2515,7 @@ function startEnding() {
   for (const h of [...G.holds.values()]) { endHold(h); dropObj(h.obj); }
   const before = PROG.marks || 41, add = 1 + (G.stats.evicted || 0);
   G.endMarks = { before, add, total: before + add };
-  PROG.marks = before + add;
+  PROG.marks = before + add; PROG.runs = (PROG.runs || 41) + 1;
   PROG.checkpoint = 0; PROG.done = true; saveProgress();
   const run = G.runId;
   $('fade').classList.add('on');
