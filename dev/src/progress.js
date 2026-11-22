@@ -2,27 +2,27 @@
 // Saved to the phone (localStorage) together with the chapter checkpoint.
 
 export const SKILLS = [
-  { id: 'lift',   ink: 'HEAVY LIFTING',    what: 'Lifting and holding cost 15% less focus. Reach +8%.' },
+  { id: 'lift',   ink: 'HEAVY LIFTING',    what: 'Lifting and holding run 15% cooler. Reach +8%.' },
   { id: 'throw',  ink: 'OVERWRITE',        what: 'Thrown things hit 15% harder and fly faster.' },
   { id: 'shield', ink: 'FIREWALL',         what: 'Anything you hold takes 15% less damage as a shield.' },
   { id: 'surge',  ink: 'SHOW ME THE GRID', what: 'Surge: +12% radius, +15% damage, 0.4s shorter cooldown.' },
   { id: 'root',   ink: 'ROOT ACCESS',      what: 'Root Access charges 15% faster and hits 15% harder.' },
   { id: 'catch',  ink: 'RETURN TO SENDER', what: 'Grenades you send back blow 25% bigger.' },
   { id: 'hp',     ink: 'BACKUPS',          what: '+15 max health. Heal faster out of combat.' },
-  { id: 'focus',  ink: 'COOLANT',          what: '+15 max focus. Focus refills 15% faster.' },
+  { id: 'focus',  ink: 'COOLANT',          what: '+15 headroom before you overheat. Cool 15% faster.' },
 ];
 export const MAX_RANK = 3, MAX_LEVEL = 20;
 export const xpToNext = (lv) => 100 + (lv - 1) * 60;
 
 const KEY = 'outliers.overclock.save.v1';
-export const P = { level: 1, xp: 0, points: 0, ranks: {}, checkpoint: 0, done: false, frags: [], unlock: { surge: false, root: false, rewrite: false } };
+export const P = { level: 1, xp: 0, points: 0, ranks: {}, checkpoint: 0, done: false, frags: [], marks: 41, unlock: { surge: false, root: false, rewrite: false } };
 for (const s of SKILLS) P.ranks[s.id] = 0;
 
 export function load() {
   try {
     const raw = localStorage.getItem(KEY); if (!raw) return;
     const d = JSON.parse(raw);
-    Object.assign(P, { level: d.level | 0 || 1, xp: d.xp | 0, points: d.points | 0, checkpoint: d.checkpoint | 0, done: !!d.done, frags: Array.isArray(d.frags) ? d.frags.slice(0, 200) : [], unlock: { surge: !!(d.unlock && d.unlock.surge), root: !!(d.unlock && d.unlock.root), rewrite: !!(d.unlock && d.unlock.rewrite) } });
+    Object.assign(P, { level: d.level | 0 || 1, xp: d.xp | 0, points: d.points | 0, checkpoint: d.checkpoint | 0, done: !!d.done, frags: Array.isArray(d.frags) ? d.frags.slice(0, 200) : [], marks: Math.max(41, d.marks | 0), unlock: { surge: !!(d.unlock && d.unlock.surge), root: !!(d.unlock && d.unlock.root), rewrite: !!(d.unlock && d.unlock.rewrite) } });
     for (const s of SKILLS) P.ranks[s.id] = Math.min(MAX_RANK, (d.ranks && d.ranks[s.id]) | 0);
   } catch (e) { /* private mode or blocked storage: play without saving */ }
 }
@@ -41,7 +41,7 @@ export function buy(id) {
   if (P.points <= 0 || rank(id) >= MAX_RANK) return false;
   P.ranks[id]++; P.points--; save(); return true;
 }
-export function resetAll() { P.level = 1; P.xp = 0; P.points = 0; P.checkpoint = 0; P.done = false; P.frags = []; P.unlock = { surge: false, root: false, rewrite: false }; for (const s of SKILLS) P.ranks[s.id] = 0; save(); }
+export function resetAll() { P.level = 1; P.xp = 0; P.points = 0; P.checkpoint = 0; P.done = false; P.frags = []; P.marks = 41; P.unlock = { surge: false, root: false, rewrite: false }; for (const s of SKILLS) P.ranks[s.id] = 0; save(); }
 
 // derived stats
 export const stat = {

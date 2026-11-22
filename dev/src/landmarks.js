@@ -214,8 +214,8 @@ export function buildLandmarks(C, H) {
       x.fillStyle = '#05070a'; x.fillRect(0, 0, 512, 240); x.strokeStyle = '#2a3a4a'; x.lineWidth = 6; x.strokeRect(3, 3, 506, 234);
       x.fillStyle = '#e8f0ff'; x.font = font(40); x.fillText('DEPARTURES', 24, 52);
       x.font = font(46); x.fillStyle = '#e8f0ff'; x.fillText('HALDEN ISLAND', 24, 120); x.fillText('23:40', 360, 120);
-      x.fillStyle = '#ff5a3a'; x.font = font(52); x.fillText('CANCELLED', 24, 196);
-      x.fillStyle = 'rgba(232,240,255,0.5)'; x.font = font(22); x.fillText('NO FURTHER SAILINGS', 300, 196);
+      x.fillStyle = '#ff9a1a'; x.font = font(40); x.fillText('CENSUS CHARTER', 24, 190);
+      x.fillStyle = 'rgba(232,240,255,0.6)'; x.font = font(26); x.fillText('0 PASSENGERS', 330, 190);
     });
     const tb = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.4), new THREE.MeshBasicMaterial({ map: tt, color: new THREE.Color(1.3, 1.3, 1.3), toneMapped: false }));
     tb.position.set(-57, 2.0, -105.92); scene.add(tb);

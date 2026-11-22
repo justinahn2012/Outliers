@@ -1,6 +1,6 @@
 # OUTLIERS: Overclock
 
-Touch-first telekinesis brawler. Iris Calloway, codename **Null**, was erased by the Census and can now edit reality like data: she lifts, swings, flicks and shields with anything on a rain-soaked street while the Census hunts her. Story bible: [`docs/STORY.md`](docs/STORY.md) (v2, tight; first draft in `docs/STORY_v1.md`).
+Touch-first telekinesis brawler. Iris Calloway, codename **Null**, came out of the Halden overclock with no record and a chip that runs ahead of the city's clock, so she can write reality like data: she lifts, swings, flicks and shields with anything on a rain-soaked street while the Census tries to count her. Story bible: [`docs/STORY.md`](docs/STORY.md) (v3, closed loop); every player question and where the game answers it: [`docs/story/LEDGER.md`](docs/story/LEDGER.md); panel reports in `docs/story/panel/`; older drafts `docs/STORY_v2.md`, `docs/STORY_v1.md`.
 
 Chapter 1 *Uncounted* (about 45–60 minutes): Harrow Street → Checkpoint Plaza → Tram Cut → Pier 9 Market → Cold Storage → Gut Lane → Rail Yard → Container Yard → Pier 9 → Ferry Pier → below Pier 9. Checkpoints per area, XP and levels, and a skill tree inked on her arm; progress saves on the device.
 

@@ -27,9 +27,12 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
 .bar { height:9px; margin-top:6px; background:rgba(10,10,20,0.65); border:1px solid rgba(255,255,255,0.18); border-radius:5px; overflow:hidden; position:relative; }
 .bar i { position:absolute; left:0; top:0; bottom:0; width:100%; border-radius:4px; transform-origin:left; }
 .bar.hp i { background: linear-gradient(90deg, #cfe3ff, #ffffff); box-shadow:0 0 10px rgba(200,225,255,0.7); }
-.bar.focus { height:7px; }
-.bar.focus i { background: linear-gradient(90deg, #6d4dff, #c3a8ff); box-shadow:0 0 12px rgba(155,123,255,0.9); }
-.bar.focus.low i { background: linear-gradient(90deg, #ff4d7a, #ff9db4); }
+.bar.focus { height:7px; flex:1; margin-top:0; }
+.bar.focus i { background: linear-gradient(90deg, #4a2fc4, #9b7bff 55%, #e6dcff); box-shadow:0 0 12px rgba(155,123,255,0.9); }
+.bar.focus.low i { background: linear-gradient(90deg, #9b7bff, #ff6aa8 60%, #fff4f8); box-shadow:0 0 16px rgba(255,120,190,1); }
+.heatrow { display:flex; align-items:center; gap:6px; margin-top:6px; }
+.heatrow .lab { font-family:'Bebas Neue', Impact; font-size:11px; letter-spacing:1.5px; color:rgba(200,185,255,0.75); width:26px; }
+#armbtn.evict { animation: pulse 0.45s 5; background: rgba(120,40,90,0.8); }
 #waveinfo { margin-left:auto; text-align:right; font-family:'Bebas Neue', Impact, sans-serif; }
 #wavelabel { font-size:20px; letter-spacing:2px; line-height:1; }
 #enemyleft { font-family:Inter, sans-serif; font-size:10px; font-weight:800; letter-spacing:1.5px; color:var(--dim); margin-top:3px; }
@@ -125,7 +128,7 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
 #dlg.rem { border-left-color:#ff5fd2; } #dlg.rem b { color:#ff9be6; } #dlg.rem span { font-family: ui-monospace, Menlo, monospace; font-size:12.5px; color:#ffd9f6; text-shadow: 1px 0 rgba(255,40,160,0.5), -1px 0 rgba(40,220,255,0.5); }
 #dlg.radio { border-left-color:#e8f0ff; } #dlg.radio b { color:#cfe0ff; } #dlg.radio b::before { content:'\25C9  '; color:#ff4d4d; } #dlg.radio span { color:#dfe7f5; font-style:italic; }
 #dlg.auditor { border-left-color:#ff6a3a; } #dlg.auditor b { color:#ffb08a; }
-#dlg.moth { border-left-color:#ffb060; } #dlg.moth b { color:#ffcf95; }
+#dlg.moth { border-left-color:#e6d6b4; background: rgba(30,22,14,0.72); } #dlg.moth b { color:#f1e3c4; } #dlg.moth span { color:#f6eedc; }
 #dlg.rook { border-left-color:#7fd0ff; } #dlg.rook b { color:#a9dcff; } #dlg.rook b::before { content:'\25C9  '; color:#7fd0ff; }
 #dlg.weil { border-left-color:#e8f0ff; background: rgba(14,20,34,0.8); } #dlg.weil b { color:#e8f0ff; } #dlg.weil span { color:#e4ecfa; }
 #dlg.memory { border-left-color:#c9a8ff; background: rgba(30,14,50,0.78); } #dlg.memory b { color:#e0ccff; } #dlg.memory span { font-style:italic; color:#efe6ff; }
@@ -151,6 +154,8 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
 .sk .r i { color: rgba(22,18,34,0.18); font-style:normal; }
 .sk button { pointer-events:auto; flex:0 0 auto; height:34px; min-width:54px; border-radius:17px; border:none; background: rgba(22,18,34,0.85); color:#e9e2ff; font-family:'Bebas Neue', Impact; font-size:16px; letter-spacing:2px; }
 .sk button:disabled { opacity:0.25; }
+.armsub { font-family:'Courier New', monospace; font-size:10px; letter-spacing:3px; color:rgba(230,214,180,0.7); margin:-2px 0 4px; }
+.armmoth { margin-top:6px; font-family:Georgia, serif; font-style:italic; font-size:12px; color:rgba(40,22,18,0.75); text-align:center; min-height:0; }
 .armtally { margin-top:10px; font-family:'Courier New', monospace; font-size:13px; letter-spacing:1px; color: rgba(22,18,34,0.6); word-break:break-all; text-align:center; }
 /* ending */
 #fade { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; transition: opacity 1.2s; }
@@ -181,7 +186,7 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
     <div id="vitals">
       <div class="nameplate">NULL <small>IRIS CALLOWAY</small></div>
       <div class="bar hp"><i id="hpfill"></i></div>
-      <div class="bar focus" id="focusbar"><i id="focusfill"></i></div>
+      <div class="heatrow"><span class="lab">HEAT</span><div class="bar focus" id="focusbar"><i id="focusfill"></i></div></div>
       <div class="xprow"><button id="armbtn">LV 1</button><div class="bar xp"><i id="xpfill"></i></div></div>
     </div>
     <div id="waveinfo"><div id="wavelabel">WAVE 1</div><div id="enemyleft"></div></div>
@@ -208,7 +213,7 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
   <div class="logo">OVERCLOCK</div>
   <div class="tag">THEY CAN&rsquo;T COUNT ZERO.</div>
   <div class="next" style="margin:8px 0 0">CHAPTER 1 · UNCOUNTED</div>
-  <div class="card"><b>Iris Calloway</b> was Subject Zero in a neural overclock trial that went dark. The Census wiped every record of her. Now she is <b>Null</b>: she sees the world as data, and she can edit it.<br><span style="color:#a9a3cf">Run too hot and her brain starts deleting memories. She keeps backups inked on her arms.</span></div>
+  <div class="card">In Cantor Sound everyone wears a <b>Tally</b>, a chip that answers <i>present</i> nine times a second, and the city is whatever four million chips agree on. <b>Iris Calloway</b> was Subject Zero of the Halden overclock, a trial to force outliers into time. It went dark, and there is no record of her now. She is <b>Null</b>, and she can write the city herself.<br><span style="color:#a9a3cf">Every edit runs her hotter. Run too hot and her chip throws a memory away. She keeps backups in ink, which the Ledger can&rsquo;t touch, and a voice in her chip called <b>REM</b> keeps the rest.</span></div>
   <div class="controls">
     <span>DRAG</span><span>Drag empty space to move</span>
     <span>TOUCH</span><span>Touch any object or soldier to lift it with your mind</span>
@@ -231,15 +236,16 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
 
 <div id="end" class="screen hidden">
   <h1 id="endtitle">BLOCK CLEARED</h1>
-  <div class="quote" id="endquote">"Count me out."</div>
+  <div class="quote" id="endquote">"It is now."</div>
   <div class="next" id="endnext"></div>
   <div class="stats" id="endstats"></div>
   <button class="go" id="againbtn">AGAIN</button>
 </div>
 <div id="arm" class="screen hidden">
   <h1>THE ARM</h1>
+  <div class="armsub">INK ISN&rsquo;T IN THE LEDGER</div>
   <div id="armpts"></div>
-  <div class="armskin"><div id="armlist"></div><div class="armtally" id="armtally"></div></div>
+  <div class="armskin"><div id="armlist"></div><div class="armtally" id="armtally"></div><div class="armmoth" id="armmoth"></div></div>
   <button class="go" id="armclose">BACK</button>
 </div>
 <div id="fade"></div>

@@ -909,7 +909,7 @@ function makeGate(scene, world, groundMat, x0, x1, z, alongZ = false) {
   const [hc, hx] = canvas(1024, 80); const htex = new THREE.CanvasTexture(hc); htex.anisotropy = 4;
   const header = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w, 5.6), Math.min(w, 5.6) / 12.8), new THREE.MeshBasicMaterial({ map: htex, color: new THREE.Color(2.0, 1.0, 0.25), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
   header.position.copy(m.position); header.position.y = H + 0.42; header.rotation.y = m.rotation.y; header.renderOrder = 27; scene.add(header);
-  const paintHeader = (n) => { const t = 'CORDON ORD 7781 · RENEWED ×' + n, h = ledgerFit(t, 980, 52); hx.clearRect(0, 0, 1024, 80); drawLedger(hx, t, 512, 40 - h / 2, h, '#fff', { ghost: 0.1, align: 'center' }); htex.needsUpdate = true; };
+  const paintHeader = (n) => { const t = typeof n === 'string' ? n : 'CORDON ORD 7781 · RENEWED ×' + n, h = ledgerFit(t, 980, 52); hx.clearRect(0, 0, 1024, 80); drawLedger(hx, t, 512, 40 - h / 2, h, '#fff', { ghost: 0.1, align: 'center' }); htex.needsUpdate = true; };
   paintHeader(6);
   const postMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.5, metalness: 0.7, emissive: 0xff7a20, emissiveIntensity: 0 });
   const posts = [];
@@ -923,6 +923,8 @@ function makeGate(scene, world, groundMat, x0, x1, z, alongZ = false) {
     // Rewrite on a held cordon: it thins for a beat, then every chip renewing it writes it straight back
     flicker() { this.flick = 0.55; },
     renewed(n) { paintHeader(n); },
+    // the market arch and Gut Lane -> Pier 9 are sweep orders: held by whoever holds the count (the Auditor), not by officers
+    sweepOrder() { paintHeader('SWEEP ORD 7781 · HELD BY AUDIT'); },
     get pos() { return alongZ ? new THREE.Vector3(z, 0, cx) : new THREE.Vector3(cx, 0, z); },
     openNow() { if (this.open) return; this.open = true; if (this.inWorld) { world.removeBody(body); this.inWorld = false; } },
     snapOpen() { this.openNow(); this.k = 1; mat.uniforms.uOpen.value = 1; m.visible = false; header.visible = false; },
@@ -1141,7 +1143,7 @@ function buildPier9(C) {
   // on the south face at the top of Yard Road: the first thing in frame when she steps out of Gut Lane
   decal(decalTexture((x, w, h) => { x.strokeStyle = '#9b6bff'; x.lineWidth = 16; x.shadowColor = '#9b6bff'; x.shadowBlur = 12; x.beginPath(); x.arc(w / 2, h / 2, 80, 0, 6.28); x.stroke(); x.beginPath(); x.moveTo(w / 2 - 110, h / 2 + 110); x.lineTo(w / 2 + 110, h / 2 - 110); x.stroke(); }, 512, 256), 4, 2, 7.2, 2.6, -81.97, 0, 0.85);
   decal(decalTexture((x, w, h) => { x.font = '900 72px Inter, Arial'; x.fillStyle = '#e9e4da'; x.textAlign = 'center'; x.globalAlpha = 0.85; x.fillText('COUNT ME OUT', w / 2, h / 2 + 24); }, 512, 128), 3.4, 0.85, 11.5, 1.9, -81.97, 0, 0.8);
-  decal(decalTexture((x, w, h) => { x.font = '800 60px Inter, Arial'; x.fillStyle = '#ffb060'; x.textAlign = 'center'; x.fillText('INK  ▾  PIER 9', w / 2, h / 2 + 20); }, 512, 128), 2.6, 0.65, 4.58, 1.8, -88.5, -Math.PI / 2, 0.85);
+  decal(decalTexture((x, w, h) => { x.font = '800 60px Inter, Arial'; x.fillStyle = '#e9e4da'; x.globalAlpha = 0.8; x.textAlign = 'center'; x.fillText('NOT A CRIME', w / 2, h / 2 + 20); }, 512, 128), 2.6, 0.65, 4.58, 1.8, -88.5, -Math.PI / 2, 0.85);
 
   // ---------------- PIER 9: the docks ----------------
   floor('concrete_floor_worn_001', -20.6, 14.6, -130.6, -92.4, 3.0, 0.9, 0.9, { color: new THREE.Color(0.6, 0.58, 0.54), envMapIntensity: 1.7 });
@@ -1538,10 +1540,13 @@ function buildExpansion(C, H) {
   // Moth's: a stairwell door in the terminal's back wall, warm light leaking up from below the pier
   mesh(new THREE.PlaneGeometry(1.4, 2.4), glowMat(1.9, 1.05, 0.45), -61.36, 1.2, -112, Math.PI / 2, false);
   mesh(new THREE.BoxGeometry(0.1, 2.7, 0.15), metal, -61.3, 1.35, -112.8, 0, false); mesh(new THREE.BoxGeometry(0.1, 2.7, 0.15), metal, -61.3, 1.35, -111.2, 0, false);
-  sign('MOTH · INK ▾', '#ffb060', false, -61.3, 2.95, -112, Math.PI / 2, 2.6, 0.5);
+  // no sign: the door is analog and secret. A chalk moth on the lintel, for the people who know
+  decal(decalTexture((x, w, h) => { x.strokeStyle = 'rgba(236,230,214,0.9)'; x.lineWidth = 7; x.lineCap = 'round'; const cx = w / 2, cy = h / 2;
+    for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx, cy); x.bezierCurveTo(cx + s * 70, cy - 90, cx + s * 120, cy - 10, cx + s * 18, cy + 8); x.stroke(); x.beginPath(); x.moveTo(cx, cy + 6); x.bezierCurveTo(cx + s * 60, cy + 30, cx + s * 70, cy + 70, cx + s * 10, cy + 30); x.stroke(); }
+    x.beginPath(); x.moveTo(cx, cy - 30); x.lineTo(cx, cy + 50); x.stroke(); }, 256, 256), 0.7, 0.7, -61.32, 2.75, -112, Math.PI / 2, 0.9);
   addSpot(-60.2, 1.6, -112, 0xffa050, 16, 8, 1.6);
   L.mothDoor = new THREE.Vector3(-60.0, 0, -112);
-  sign('FERRY · HALDEN ISLAND', '#19d3e6', false, -52, 3.6, -112, Math.PI / 2, 5.6, 0.7, 'LAST SAILING CANCELLED');
+  sign('FERRY · HALDEN ISLAND', '#19d3e6', false, -52, 3.6, -112, Math.PI / 2, 5.6, 0.7, 'PUBLIC SERVICE SUSPENDED');
   // pale fog lamps on low posts along both pier edges (Moth's door stays the only warm light here)
   { const post = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.5, metalness: 0.6 });
     for (const z of [-119.4, -104.6]) for (let x = -58; x <= -26; x += 8) { mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.0, 8), post, x, 0.5, z, 0, false); mesh(new THREE.BoxGeometry(0.2, 0.12, 0.2), glowMat(1.6, 1.8, 2.0), x, 1.05, z, 0, false); addSpot(x, 1.2, z, 0xdce8ff, 8, 4, 2); } }

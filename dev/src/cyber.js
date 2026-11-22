@@ -43,10 +43,10 @@ function buildAtlas() {
   const lines = (arr, y0, px) => { x.fillStyle = A; x.textAlign = 'center'; x.textBaseline = 'middle'; arr.forEach((t, k) => { x.font = font(px[k]); x.fillText(t, 128, y0 + k * (px[k] + 6)); }); x.textAlign = 'left'; };
   cell(0, () => { frame(); x.strokeStyle = A; x.lineWidth = 6; x.beginPath(); x.arc(128, 100, 46, 0, Math.PI); x.stroke(); x.beginPath(); x.moveTo(70, 100); x.lineTo(186, 100); x.stroke(); for (let k = 0; k < 3; k++) { x.beginPath(); x.moveTo(108 + k * 20, 40); x.bezierCurveTo(98 + k * 20, 60, 118 + k * 20, 70, 108 + k * 20, 88); x.stroke(); } lines(['NOODLE', 'NOW'], 170, [44, 34]); });
   cell(1, () => { frame(); for (let k = 0; k < 3; k++) { x.strokeStyle = A; x.lineWidth = 4; x.strokeRect(46 + k * 56, 50, 48, 70); } lines(['SLEEP PODS', '9 / HOUR'], 160, [38, 30]); });
-  cell(2, () => { frame(); x.strokeStyle = A; x.lineWidth = 5; x.beginPath(); x.arc(128, 90, 42, 0, 6.3); x.stroke(); x.beginPath(); x.arc(128, 90, 20, 0, 6.3); x.stroke(); lines(['HALDEN', 'BE BETTER'], 168, [40, 28]); });
+  cell(2, () => { frame(); x.strokeStyle = A; x.lineWidth = 5; x.beginPath(); x.arc(128, 90, 42, 0, 6.3); x.stroke(); x.beginPath(); x.arc(128, 90, 20, 0, 6.3); x.stroke(); lines(['HALDEN', 'KEEP TIME'], 168, [40, 28]); });
   cell(3, () => { frame(); x.fillStyle = A; x.beginPath(); x.moveTo(110, 40); x.lineTo(146, 40); x.lineTo(150, 130); x.lineTo(106, 130); x.closePath(); x.fill(); lines(['FIZZ', 'TASTE THE NOISE'], 170, [52, 24]); });
   cell(4, () => { frame(); x.fillStyle = A; for (let k = 0; k < 4; k++) x.fillRect(70 + k * 26, 44, 10, 70); x.save(); x.translate(128, 80); x.rotate(-0.5); x.fillRect(-70, -5, 140, 10); x.restore(); lines(['BE COUNTED'], 170, [44]); });
-  cell(5, () => { frame(); lines(['99.97%', 'FINAL COUNT', 'IS COMING'], 80, [64, 30, 30]); });
+  cell(5, () => { frame(); lines(['99.9997%', 'FINAL COUNT', 'IS COMING'], 80, [56, 30, 30]); });
   cell(6, () => { frame(); lines(['REPORT THE', 'UNCOUNTED', 'IT IS KIND'], 82, [38, 38, 26]); });
   cell(7, () => { x.strokeStyle = A; x.lineWidth = 3; for (let k = 0; k <= 256; k += 32) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k, 256); x.stroke(); x.beginPath(); x.moveTo(0, k); x.lineTo(256, k); x.stroke(); } x.fillStyle = B; x.font = font(22); x.fillText('QUEUE · STAND ON A SQUARE', 22, 140); });
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
@@ -57,7 +57,7 @@ const adRect = (i) => new THREE.Vector4((i % 4) * 0.25, 1 - (512 + Math.floor(i 
 
 // ------------------------------------------------------------------ TAG atlas: 8 x 8 slots of 128 x 32, white on clear (tinted per instance)
 const TAG = { norec: 29, census: { counter: 0, marksman: 1, lobber: 2, warden: 3, clerk: 4, auditor: 5, lamplighter: 6, informant: 11 }, null: 8, nullName: 9, out: 10, civ: 12, halden: 19, locked: 20, obj: 21 };
-const PROP_SLOT = { trash: 21, trashR: 21, barrel: 22, drum: 22, crate: 23, box: 23, barrier: 24, car: 25, utility: 25, bag: 26, fire: 26, container: 27, spinner: 25, skydrone: 26, chunk: 28, wallslab: 28, riotshield: 24, cagedoor: 24 };
+const PROP_SLOT = { trash: 21, trashR: 21, barrel: 22, drum: 22, crate: 23, box: 23, barrier: 24, car: 25, utility: 25, bag: 26, fire: 26, container: 27, spinner: 30, skydrone: 31, chunk: 28, wallslab: 28, riotshield: 24, cagedoor: 24 };
 function buildTagAtlas() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d');
   const slot = (i, draw) => { x.save(); x.translate((i % 8) * 128, Math.floor(i / 8) * 32); x.beginPath(); x.rect(0, 0, 128, 32); x.clip(); draw(); x.restore(); };
@@ -92,6 +92,9 @@ function buildTagAtlas() {
   const objs = ['BIN', 'DRUM', 'CRATE', 'BARRIER', 'VEHICLE', 'BAG', 'CONTAINER', 'DEBRIS'];
   // her records are in her own pixel face
   objs.forEach((o, k) => slot(21 + k, () => { drawPixel(x, `OBJ ${44 + k}-${110 + k * 7}`, 4, 2, 2, '#fff'); drawPixel(x, (o.length > 8 ? '·' : '· ') + o, 4, 17, 2, '#fff'); }));
+  // fliers: nobody aboard (she isn't pulling families out of the sky)
+  slot(30, () => { drawPixel(x, 'SPINNER 9-204', 4, 2, 2, '#fff'); drawPixel(x, '· AUTOPILOT', 4, 17, 2, '#fff'); });
+  slot(31, () => { drawPixel(x, 'OBJ 51-162', 4, 2, 2, '#fff'); drawPixel(x, '· DELIVERY', 4, 17, 2, '#fff'); });
   const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
 }
 const tagRect = (i) => [(i % 8) / 8, 1 - (Math.floor(i / 8) + 1) / 8, 1 / 8, 1 / 8];
@@ -742,7 +745,7 @@ export function makeCyber(scene, level, wet, world) {
 
   // ---------------- plaza signature: count rings round the relays; cut one and the count drops live
   {
-    const rings = new Map(); let count = 2114, acc = 0;
+    const rings = new Map(); const BLK = 3806; let count = BLK, acc = 0;
     const mk = () => {
       const c = document.createElement('canvas'); c.width = c.height = 256; const t = new THREE.CanvasTexture(c);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.ShaderMaterial({ uniforms: { tMap: { value: t }, uDecay: { value: 0 }, uTime: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -755,14 +758,14 @@ export function makeCyber(scene, level, wet, world) {
       const x = r.c.getContext('2d'); x.clearRect(0, 0, 256, 256); x.strokeStyle = x.fillStyle = '#f00';
       x.lineWidth = 3; x.beginPath(); x.arc(128, 128, 120, 0, 6.3); x.stroke(); x.lineWidth = 1.5; x.beginPath(); x.arc(128, 128, 112, 0, 6.3); x.stroke();
       for (let k = 0; k < 60; k++) { const a = k / 60 * 6.283, l = k % 5 ? 4 : 9; x.beginPath(); x.moveTo(128 + Math.cos(a) * 112, 128 + Math.sin(a) * 112); x.lineTo(128 + Math.cos(a) * (112 - l), 128 + Math.sin(a) * (112 - l)); x.stroke(); }
-      drawLedger(x, `COUNT ${n} / 2114`, 128, 200, 16, '#f00', { ghost: 0.12, align: 'center' });
+      drawLedger(x, `COUNT ${n} / ${BLK}`, 128, 200, 16, '#f00', { ghost: 0.12, align: 'center' });
       r.t.needsUpdate = true; r.shown = n;
     };
     C.ticks.push((dt, t) => {
       const list = G.relays || [];
       for (const [R2, r] of rings) if (!list.includes(R2)) { scene.remove(r.m); r.m.material.dispose(); r.t.dispose(); rings.delete(R2); }
       const cut = list.filter(R2 => !R2.alive).length;
-      if (!cut) count = 2114; else { acc += dt; while (acc > 0.4) { acc -= 0.4; count = Math.max(2114 - 37 * cut, count - cut); } }
+      if (!cut) count = BLK; else { acc += dt; while (acc > 0.4) { acc -= 0.4; count = Math.max(BLK - 37 * cut, count - cut); } }
       for (const R2 of list) {
         let r = rings.get(R2); if (!r) { r = mk(); rings.set(R2, r); r.m.position.set(R2.x, 0.02, R2.z); }
         if (!R2.alive) r.decay = Math.min(1.05, r.decay + dt / 1.2);

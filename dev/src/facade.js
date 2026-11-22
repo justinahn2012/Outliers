@@ -319,7 +319,7 @@ function shutterTexture() {
   for (let k = 0; k < 60; k++) { x.fillStyle = `rgba(90,50,30,${R() * 0.25})`; x.fillRect(R() * 512, R() * 256, 4 + R() * 30, 2 + R() * 40); }
   // tags, a stencil and the Census notice: everyone here knows what the notice means
   const tags = ['UNCOUNTED', 'NULL WAS HERE', 'COUNT: 1', 'NOT A CRIME', '0447'];
-  for (let k = 0; k < 3; k++) { x.save(); x.translate(40 + R() * 300, 70 + R() * 150); x.rotate((R() - 0.5) * 0.3); x.font = `bold ${24 + R() * 22}px sans-serif`; x.lineWidth = 5; x.strokeStyle = '#111'; const t = tags[Math.floor(R() * tags.length)]; x.strokeText(t, 0, 0); x.fillStyle = ['#ff2a8a', '#ffd040', '#7dffb0', '#40e0ff'][k % 4]; x.fillText(t, 0, 0); x.restore(); }
+  for (let k = 0; k < 3; k++) { x.save(); x.translate(40 + R() * 300, 70 + R() * 150); x.rotate((R() - 0.5) * 0.3); x.font = `bold ${24 + R() * 22}px sans-serif`; x.lineWidth = 5; x.strokeStyle = '#111'; const t = k === 0 ? 'COUNT: 1' : tags[Math.floor(R() * tags.length)]; x.strokeText(t, 0, 0); x.fillStyle = ['#ff2a8a', '#ffd040', '#7dffb0', '#40e0ff'][k % 4]; x.fillText(t, 0, 0); x.restore(); }
   x.fillStyle = '#f0ece0'; x.fillRect(380, 40, 100, 70); x.fillStyle = '#b02020'; x.fillRect(380, 40, 100, 14); x.fillStyle = '#222'; x.font = 'bold 10px sans-serif'; x.fillText('CENSUS NOTICE', 388, 51); x.font = '9px sans-serif';
   ['PREMISES CLOSED', 'OWNER UNCOUNTED', 'DO NOT ENTER', '|||| ||'].forEach((t, i) => x.fillText(t, 388, 68 + i * 11));
   return tex(c);

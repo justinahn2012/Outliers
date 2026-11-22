@@ -186,6 +186,7 @@ async function boot() {
   }
   buildEnvironment(renderer, scene);
   level = buildLevel(scene, world, wet); G.level = level; level.facade.sfx = sfx;
+  level.gates.forEach((g, k) => { if (k >= ZONES.length - 1 && g.sweepOrder) g.sweepOrder(); });   // sweep orders, held by the Auditor until the sweep ends
   G.furniture = makeFurniture(scene, world);
   // breaking glass is a reward beat: cold glitter (not metal sparks) and a pale flash ring on the ground (lighting Fix 10)
   level.facade.onShatter = (P) => {
@@ -400,11 +401,26 @@ function damageEnemy(e, dmg, dir, force, src) {
   }
   // flash the armor violet
   setEnemyGlow(e, 1.6);
+  if (e.hp <= 0 && e.type === 'auditor') { auditFailed(e); return; }
+  if (e.hp <= 0 && e.type === 'informant') { e.hp = 1; knockdown(e, dir || new THREE.Vector3(0, 0, -1), Math.min(force || 6, 8)); return; }   // never killed: pinned
   if (e.hp <= 0) { kill(e, dir, force); return; }
   if (dmg >= e.def.stagger && e.type !== 'auditor' && !e.held && !e.vortex) knockdown(e, dir, force);
   else if (e.type === 'auditor' && dir) { e.body.velocity.x += dir.x * 2; e.body.velocity.z += dir.z * 2; }
 }
 
+// Dash is flesh (read-only, not provisioned): he is never counted out. Beaten, he fails the audit and walks off the pier.
+function auditFailed(e) {
+  if (e.failed) return;
+  e.failed = true; e.hp = 1; G.stats.kills++;
+  gainXP(220, e.body.position);
+  const p = e.body.position;
+  FX.explosion(_v2.set(p.x, 0.5, p.z), 3); sfx.explosion(); addTrauma(0.6); hitStop(0.12); screenFlash(0.4);
+  num(_v2.set(p.x, p.y + 2.5, p.z), 'AUDIT FAILED', 'psi', 1.6);
+  G.pending.push(() => sayList(CHAPTER.auditorDown));
+  e.retreating = true; cancelAttack(e); restoreGroup(e); e.state = 'retreat'; e.stateT = 0;
+  e.retreatTo = G.zone === 9 ? [p.x, -99] : [-25, p.z > -112 ? -97 : -127];   // straight off the north edge (the ferry is moored on the south side)
+  e.body.collisionFilterMask = GRP.GROUND;   // he walks through the railings and off the pier; nothing stops a read-only man
+}
 function startRetreat(e) {
   e.retreating = true; cancelAttack(e); e.state = 'retreat'; e.stateT = 0;
   num(_v2.set(e.body.position.x, 3.4, e.body.position.z), 'RE-PROVISIONING', 'psi', 1.3);
@@ -521,8 +537,18 @@ const COVER_W = 2.8, COVER_H = 1.75, COVER_T = 0.4;
 const coverGeo = new THREE.BoxGeometry(COVER_W, COVER_H, COVER_T).translate(0, COVER_H / 2, 0);
 function edgeLines(geo) { return new THREE.LineSegments(new THREE.EdgesGeometry(geo), editLineMat); }
 function noFocus() {
-  const hp = heroCenter(); num(_v2.set(hp.x, hp.y + 1.6, hp.z), 'NO FOCUS', 'psi', 0.8);
+  const hp = heroCenter(); num(_v2.set(hp.x, hp.y + 1.6, hp.z), 'TOO HOT', 'psi', 0.8);
   ui.focusbar.classList.add('low'); setTimeout(() => ui.focusbar.classList.remove('low'), 400);
+}
+// Rule 3, played: past her headroom the chip throttles by evicting a memory into REM (once per area), and Moth inks a mark
+function evict() {
+  hero.focusDelay = 2.0;
+  if (G.evictZone === G.zone) return;
+  G.evictZone = G.zone; G.stats.evicted = (G.stats.evicted || 0) + 1;
+  G.glitch = Math.max(G.glitch || 0, 0.9); screenFlash(0.25); sfx.radio();
+  const hp = heroCenter(); num(_v2.set(hp.x, hp.y + 2.3, hp.z), 'MEMORY EVICTED', 'psi', 1.2);
+  ui.arm.classList.add("evict"); setTimeout(() => ui.arm.classList.remove("evict"), 2600);
+  DLG.q.unshift(...(G.saidEvict ? CHAPTER.evict : CHAPTER.evictFirst).map(([w, t]) => ({ w, t }))); G.saidEvict = true;
 }
 function spendHeat(c) { if (hero.focus < c) { noFocus(); return false; } hero.focus -= c; hero.focusDelay = 0.8; return true; }
 // tall static boxes are walls (buildings, yard walls, sheds); gates and raised cover are not
@@ -561,9 +587,10 @@ function rewriteGate(g, at) {
   if (!spendHeat(4)) return;
   g.flicker();
   if (cyber) { const gp = g.pos, gw = g.x1 - g.x0, gy = g.alongZ ? Math.PI / 2 : 0; cyber.writeBorder(gp.x, 0.05, gp.z, gw, 3.6, gy); cyber.later(0.55, () => cyber.healSweep(gp.x, gp.z, gw, 0.4, gy, 0.05, 3.8)); }
-  const n = G.enemies.filter(e => e.alive && !e.dead).length + RELAYS.filter(R => R.alive).length;
-  num(_v2.set(at.x, 2.6, at.z), n ? `RENEWED ×${n}` : 'SWEEP STILL OPEN', 'psi', 1.3);
-  if (g.renewed) g.renewed(n);
+  const n = G.enemies.filter(e => e.alive && !e.dead && e.type !== 'informant').length + RELAYS.filter(R => R.alive).length;
+  const sweep = level.gates.indexOf(g) >= OPENABLE;   // the market arch and Gut Lane -> Pier 9: sweep orders, held by the Auditor
+  num(_v2.set(at.x, 2.6, at.z), sweep ? 'HELD BY AUDIT' : n ? `RENEWED ×${n}` : 'OFFICERS INBOUND', 'psi', 1.3);
+  if (g.renewed && !sweep) g.renewed(n);
   voxelPuff(at.x, 1.6, at.z, 14, 1.5, 1.5, 0.08, 0.5); sfx.stamp(); G.glitch = Math.max(G.glitch || 0, 0.25);
   if (!G.saidGate) { G.saidGate = true; sayList(CHAPTER.rewriteGate); }
 }
@@ -708,7 +735,7 @@ const api = {
       }
       if (bf) {
         const cost = liftCost({ kind: 'prop', mass: DEFS[bf.o.userData.kind === 'drone' ? 'skydrone' : 'spinner'].mass });
-        if (hero.focus < Math.max(4, cost * 0.6)) { num(_v2.set(hp.x, hp.y + 1.6, hp.z), 'NO FOCUS', 'psi', 0.8); return false; }
+        if (hero.focus < Math.max(4, cost * 0.6)) { num(_v2.set(hp.x, hp.y + 1.6, hp.z), 'TOO HOT', 'psi', 0.8); return false; }
         const s = cyber.pluck(bf), o = makeProp(s.type, s.x, s.z, s.rotY, s.y);
         o.body.velocity.set(s.vx * 0.6, 0, s.vz * 0.6);
         hero.focus -= cost; hero.focusDelay = 0.6;
@@ -736,7 +763,7 @@ const api = {
     if (!best) return false;
     const cost = liftCost(best);
     if (hero.focus < Math.max(4, cost * 0.6)) {
-      num(_v2.set(hp.x, hp.y + 1.6, hp.z), 'NO FOCUS', 'psi', 0.8);
+      num(_v2.set(hp.x, hp.y + 1.6, hp.z), 'TOO HOT', 'psi', 0.8);
       ui.focusbar.classList.add('low'); setTimeout(() => ui.focusbar.classList.remove('low'), 400);
       return false;
     }
@@ -909,8 +936,8 @@ function updateHolds(dt) {
       hero.focus = 0;
       for (const h of [...G.holds.values()]) { endHold(h); dropObj(h.obj); }
       for (const [id, p] of input.pointers) if (p.role === 'grab') input.pointers.delete(id);
-      num(_v2.set(hp.x, hp.y + 1.6, hp.z), 'FOCUS BROKEN', 'psi', 1);
-      addTrauma(0.2);
+      num(_v2.set(hp.x, hp.y + 1.6, hp.z), 'OVERHEAT', 'hurt', 1);
+      addTrauma(0.2); evict();
     }
   }
   setHum(G.holds.size, heavy);
@@ -953,13 +980,19 @@ function updateThrown(dt) {
     if (b.position.y < -0.9 && !o.inWater) {
       o.inWater = true;
       FX.splash(b.position); sfx.splash();
-      if (o.kind === 'enemy' && o.retreating) {
+      if (o.kind === 'enemy' && o.failed) {
+        o.dead = true; setTimeout(() => { if (o.alive) removeEnemy(o); }, 900);
+      } else if (o.kind === 'enemy' && o.type === 'informant') {
+        if (G.chase && G.chase.e === o) chaseCaught();
+        num(_v2.set(b.position.x, 1.5, b.position.z), 'FISHED OUT', 'psi', 1.2);
+        o.dead = true; setTimeout(() => { if (o.alive) removeEnemy(o); }, 900);
+      } else if (o.kind === 'enemy' && o.retreating) {
         o.dead = true; G.mission && (G.mission.retreated = true); gainXP(120, b.position);
         FX.psi(_v2.set(b.position.x, 0, b.position.z), 30, 4, 0.3, 1);
         setTimeout(() => { if (o.alive) removeEnemy(o); }, 900);
       } else if (o.kind === 'enemy') {
         if (!o.dead && o.type === 'auditor' && G.mission && G.mission.kind === 'auditor1') G.mission.retreated = true;
-        if (!o.dead && o.type === 'auditor') { num(_v2.set(b.position.x, 2.5, b.position.z), 'AUDIT FAILED', 'psi', 1.6); G.pending.push(() => sayList(CHAPTER.auditorDown)); }
+        if (!o.dead && o.type === 'auditor' && !(G.mission && G.mission.kind === 'auditor1')) { auditFailed(o); o.dead = true; setTimeout(() => { if (o.alive) removeEnemy(o); }, 900); }
         if (!o.dead && o.type === 'informant' && G.chase && G.chase.e === o) chaseCaught();
         if (!o.dead) { o.dead = true; G.stats.kills++; G.ult = Math.min(100, G.ult + 12 * stat.ultGain()); num(_v2.set(b.position.x, 1.5, b.position.z), 'OVERBOARD!', 'psi', 1.2); gainXP(o.type === 'auditor' ? 220 : 30, b.position); }
       }
@@ -1536,7 +1569,7 @@ function lampBrain(e, dt, dist, nx, nz, hp) {
 }
 function lampCounted(e, hp) {
   e.countT = 0; e.coolT = 6.5;
-  num(_v2.set(hp.x, hp.y + 1.8, hp.z), 'COUNTED', 'hurt', 1.3); sfx.radio(); G.glitch = Math.max(G.glitch, 0.45);
+  num(_v2.set(hp.x, hp.y + 1.8, hp.z), 'SIGHTED', 'hurt', 1.3); sfx.radio(); G.glitch = Math.max(G.glitch, 0.45);
   const hit = rectOf(hp.x, hp.z);
   for (let k = 0; k < 2; k++) {
     if (aliveCount() >= 7 || !hit) break;
@@ -1575,7 +1608,7 @@ const hasPower = (k) => !!(PROG.unlock && PROG.unlock[k]);
 const POWER_INFO = {
   surge: { name: 'SURGE', sub: 'BREAKS LOCK ORDERS · KNOCKS EVERYTHING BACK', lines: () => CHAPTER.unlockSurge },
   rewrite: { name: 'REWRITE', sub: 'HOLD A WALL: TEAR A PIECE OUT · HOLD THE STREET: RAISE COVER', lines: () => CHAPTER.unlockRewrite },
-  root: { name: 'ROOT ACCESS', sub: 'TIME STOPS · EVERYTHING GETS TAGGED · LET GO', lines: () => CHAPTER.unlockRoot },
+  root: { name: 'ROOT ACCESS', sub: 'BETWEEN TICKS · EVERYTHING HOLDS STILL · LET GO', lines: () => CHAPTER.unlockRoot },
 };
 function unlockPower(k, quiet = false) {
   if (hasPower(k)) return;
@@ -1599,7 +1632,7 @@ function doSurge() {
   if (G.mode !== 'play' || hero.dead || G.ultState || G.surge) return;
   const hp = heroCenter();
   if (G.surgeCD > 0) return;
-  if (hero.focus < 20) { num(_v2.set(hp.x, hp.y + 1.6, hp.z), 'NO FOCUS', 'psi', 0.8); return; }
+  if (hero.focus < 20) { num(_v2.set(hp.x, hp.y + 1.6, hp.z), 'TOO HOT', 'psi', 0.8); return; }
   hero.focus -= 20; hero.focusDelay = 0.6; G.surgeCD = stat.surgeCD();
   if (level.facade) level.facade.blast(hp, 6.5, 1);
   // a beat of anticipation: light and data drain inward to her chest
@@ -1719,7 +1752,7 @@ function startUlt() {
     U.tags.push({ o, at: Front.timeToReach(ROOT_R, d, ROOT_SCAN), done: false, i: i++ });
   }
   U.tags.sort((a, b) => a.at - b.at);
-  banner('ROOT ACCESS', 'EVERYTHING IS EDITABLE', 1.6);
+  banner('ROOT ACCESS', 'BETWEEN TICKS', 1.6);
   sfx.inhale();
 }
 function tagObj(U, o, n) {
@@ -1829,7 +1862,12 @@ function updateUlt(rdt, dt) {
       }
     }
   } else if (U.phase === 'release') {
-    if (U.t > 0.6) { G.ultState = null; G.ultLock = G.t + 2.5; }
+    if (U.t > 0.6) {
+      G.ultState = null; G.ultLock = G.t + 2.5;
+      // the boost dumps her headroom: she throttles for a moment (the price the Abacus will charge in full)
+      hero.focus = Math.min(hero.focus, hero.maxFocus * 0.12); hero.focusDelay = 1.5;
+      const hp = heroCenter(); num(_v2.set(hp.x, hp.y + 1.8, hp.z), 'THROTTLED', 'psi', 1.0);
+    }
   }
 }
 
@@ -1862,7 +1900,7 @@ function pickSpawn(type) {
 function spawnNow(t) {
   const [x, z] = pickSpawn(t);
   const e = spawnEnemy(t, x + rand(-0.6, 0.6), z + rand(-0.6, 0.6)); attach(e);
-  spawnColumn(e.body.position.x, e.body.position.z); sfx.spawn();
+  if (G.zone === 4) FX.dust(_v2.set(e.body.position.x, 0.3, e.body.position.z), 5, 1.4, 1); else { spawnColumn(e.body.position.x, e.body.position.z); sfx.spawn(); }
   if (t === 'warden' && !G.seenWarden) { G.seenWarden = true; }
   return e;
 }
@@ -2022,7 +2060,7 @@ function enterZone(i) {
   nav.place = null;
   banner(ZONES[i].name, i === 0 ? `CHAPTER ${CHAPTER.num} · ${CHAPTER.title}` : '', 2.2);
   setObjective(null);
-  DLG.q.length = 0;   // stale lines from the last area are dropped
+  DLG.q = DLG.q.filter(l => l.keep);   // stale lines from the last area are dropped; the route explanation from its clear is kept
   sayList(ZD(i).enter);
   zoneBreak = 2.2;
 }
@@ -2043,10 +2081,11 @@ function startNextStep() {
 }
 function zoneCleared() {
   const i = G.zone; G.zState = 'clear'; G.mission = null;
-  banner(i < OPENABLE ? 'CHECKPOINT DOWN' : 'SWEEP TERMINATED', ZD(i).next, 2.0);
-  sayList(ZD(i).clear);
+  banner(i < OPENABLE ? 'CORDON LAPSED' : 'SWEEP TERMINATED', ZD(i).next, 2.0);
+  sayList(ZD(i).clear, true);
   hero.hp = Math.min(hero.maxHp, hero.hp + 35);
   gainXP(80);
+  for (const st of ZD(i).steps) if (st.seal != null && level.gates[st.seal] && !level.gates[st.seal].open) openGate(st.seal);   // the lockdown lapses with the zone
   if (i < OPENABLE) { openGate(i); G.unlocked = i + 1; const P = level.gates[i].pos; setObjective(ZD(i).next, P, ZONES[i + 1].name); ensureZoneProps(i + 1); }
   else {
     // the sweep is over: every checkpoint left in the district loses its count
@@ -2054,7 +2093,7 @@ function zoneCleared() {
     level.gates.forEach((g, k) => { if (k >= OPENABLE) g.openNow(); });
   }
 }
-function aliveCount() { return G.enemies.filter(e => !e.dead && e.type !== 'informant').length; }
+function aliveCount() { return G.enemies.filter(e => !e.dead && !e.failed && e.type !== 'informant').length; }
 function stepDone() {
   const S = STEP(), M = G.mission; if (!S || !M) return false;
   const clear = !G.waveQueue.length && aliveCount() === 0;
@@ -2077,6 +2116,7 @@ function updateWaves(dt) {
   safe(() => updateRelays());
   updateLocks(dt);
   updateChase(dt);
+  for (const N of CHAPTER.near || []) { if (G.said && G.said.has(N)) continue; if (G.zone >= N[3] && Math.hypot(hp.x - N[0], hp.z - N[1]) < N[2]) { (G.said = G.said || new Map()).set(N, 1); sayList(N[4]); } }
   if (G.zState === 'fight') {
     if (zoneBreak > 0) { zoneBreak -= dt; if (zoneBreak <= 0) startNextStep(); return; }
     const S = STEP(), M = G.mission; if (!S || !M) return;
@@ -2088,6 +2128,14 @@ function updateWaves(dt) {
       if (M.trickleT <= 0 && aliveCount() + G.waveQueue.length < (S.cap || 5)) { M.trickleT = S.every; G.waveQueue.push(S.trickle[Math.floor(Math.random() * S.trickle.length)]); }
     }
     if (S.unlockAt && M.left > 0 && M.left <= S.unlockAt[1]) unlockPower(S.unlockAt[0]);
+    if (S.kind === 'lockdown' && S.seal != null && !M.sealed) {
+      const g = level.gates[S.seal];
+      if (g && g.open && gateDist(g, hp) > 4.5) {
+        M.sealed = true; g.close(); g.flicker(); if (g.renewed) g.renewed(aliveCount() + 2);
+        if (cyber) { const gp = g.pos, gw = g.x1 - g.x0, gy = g.alongZ ? Math.PI / 2 : 0; cyber.healSweep(gp.x, gp.z, gw, 0.4, gy, 0.05, 3.8); }
+        sfx.stamp(); G.glitch = Math.max(G.glitch || 0, 0.35); sayList(CHAPTER.lockdownSeal);
+      }
+    }
     if (S.kind === 'lockdown' && M.left > 0) { M.left -= dt; if (M.left <= 0) { banner("IT'S HERE", 'CLEAR THE YARD', 1.6); sfx.radio(); } }
     if (G.waveQueue.length) {
       spawnTimer -= dt;
@@ -2112,7 +2160,7 @@ function updateWaves(dt) {
 }
 function missionText(S, M) {
   const n = aliveCount() + G.waveQueue.length;
-  const enemies = `${n} CENSUS LEFT`;
+  const enemies = `${n} ON STATION`;
   const mmss = (t) => { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   switch (S.kind) {
     case 'relays': { const d = RELAYS.filter(r => !r.alive).length; return d < RELAYS.length ? `RELAYS ${d}/${RELAYS.length} · ${enemies}` : enemies; }
@@ -2125,15 +2173,17 @@ function missionText(S, M) {
 function resupply() {
   const hp = heroCenter(); const hit = rectOf(hp.x, hp.z); if (!hit) return; const r = hit[1];
   const cnt = (t) => G.props.filter(o => o.type === t && zoneAt(o.body.position.x, o.body.position.z) === G.zone).length;
+  let placed = 0;
   const want = [['barrel', 2 - cnt('barrel')], ['crate', 3 - cnt('crate')], ['trash', 4 - cnt('trash') - cnt('trashR')], ['bag', 2 - cnt('bag')]];
   for (const [type, n] of want) for (let i = 0; i < n; i++) {
     for (let tries = 0; tries < 14; tries++) {
       const x = clamp(hp.x + rand(-8, 8), r[0] + 1, r[1] - 1), z = clamp(hp.z + rand(-9, 5), r[2] + 1.5, r[3] - 1.5);
       if (Math.hypot(x - hp.x, z - hp.z) < 3.5 || G.props.some(o => Math.hypot(o.body.position.x - x, o.body.position.z - z) < 1.4)) continue;
       const o = addProp(type, x, z, rand(0, 6), 1.8 + Math.random() * 0.5); o.zone = G.zone;
-      FX.rings.spawn(x, 0.06, z, 0.2, 1.6, 0.6, 0x9b7bff, 0.7); break;
+      FX.rings.spawn(x, 0.06, z, 0.2, 1.6, 0.6, 0xff9a1a, 0.7); if (cyber) cyber.healSweep(x, z, 1.2, 0.3, 0, 0.05, 1.4); placed++; break;
     }
   }
+  if (placed && !G.saidResupply) { G.saidResupply = true; sayList(CHAPTER.resupply); }
 }
 
 // ---- Warden shields ----
@@ -2355,7 +2405,7 @@ function updateCivs(dt) {
       speed = 3.6;
       v.root.position.x += dx / (d || 1) * speed * dt; v.root.position.z += dz / (d || 1) * speed * dt;
       v.root.rotation.y += (Math.atan2(dx, dz) - v.root.rotation.y) * Math.min(1, dt * 8);
-    } else if (v.state === 'gone') { v.fade -= dt * 1.5; v.root.scale.setScalar(Math.max(0.01, v.fade)); if (v.fade <= 0) { FX.psi(_v2.set(v.root.position.x, 1, v.root.position.z), 12, 2, 0.25, 0.6); removeCiv(v); continue; } }
+    } else if (v.state === 'gone') { v.fade -= dt * 1.5; v.root.scale.setScalar(Math.max(0.01, v.fade)); if (v.fade <= 0) { FX.dust(_v2.set(v.root.position.x, 0.3, v.root.position.z), 6, 1.6, 1); removeCiv(v); continue; } }
     blendLocomotion(v.c, speed, dt, 1.45, 5.0); v.c.mixer.update(dt);
   }
 }
@@ -2370,13 +2420,14 @@ function startChase(S) {
 function chaseCaught() {
   const C = G.chase; if (!C || C.done) return;
   C.done = true; G.mission.done = true; G.mission.caught = true;
-  num(_v2.set(C.e.body.position.x, 2.4, C.e.body.position.z), 'ROUTE KEY', 'psi', 1.3); gainXP(120, C.e.body.position);
+  num(_v2.set(C.e.body.position.x, 2.4, C.e.body.position.z), 'ADDRESS KEPT', 'psi', 1.3); gainXP(120, C.e.body.position);
   sayList(CHAPTER.chaseCaught); G.chase = null;
 }
 function chaseEscaped() {
   const C = G.chase; if (!C || C.done) return;
   C.done = true; G.mission.done = true;
-  if (C.e.alive) { FX.psi(_v2.set(C.e.body.position.x, 1, C.e.body.position.z), 16, 2.5, 0.25, 0.7); removeEnemy(C.e); }
+  if (C.e.alive) { FX.dust(_v2.set(C.e.body.position.x, 0.4, C.e.body.position.z), 8, 2, 1); removeEnemy(C.e); }
+  G.stats.informantLost = true;
   sayList(CHAPTER.chaseLost);
   const S = ZD(G.zone).steps[G.stepI + 1]; if (S && S.list) S.list.push('counter', 'marksman', 'counter');
   G.chase = null;
@@ -2408,7 +2459,7 @@ function updateFragments(dt) {
     f.m.rotation.y += dt * 2; f.m.position.y = 1.0 + Math.sin(G.rt * 2 + i) * 0.12;
     if (Math.hypot(hp.x - f.x, hp.z - f.z) < 1.3) {
       scene.remove(f.m); FRAGS.splice(i, 1);
-      PROG.frags = PROG.frags || []; PROG.frags.push(f.id); saveProgress();
+      PROG.frags = PROG.frags || []; PROG.frags.push(f.id); saveProgress(); G.stats.frags = (G.stats.frags || 0) + 1;
       gainXP(45, _v2.set(f.x, 1.2, f.z)); sfx.levelUp(); G.glitch = Math.max(G.glitch, 0.25);
       num(_v2.set(f.x, 2.2, f.z), 'MEMORY RECOVERED', 'psi', 1.0);
       DLG.q.unshift({ w: 'memory', t: f.text });
@@ -2441,7 +2492,7 @@ function applyStats(refill) {
 // ======================= dialogue =======================
 const DLG = { q: [], cur: null, t: 0, shown: 0 };
 const WHO = { null: 'NULL', rem: 'REM', radio: 'CENSUS RADIO', auditor: 'THE AUDITOR', moth: 'MOTH', rook: 'INSPECTOR ROOK', weil: 'REGISTRAR WEIL', memory: 'MEMORY' };
-function sayList(lines) { if (lines) for (const [w, t] of lines) DLG.q.push({ w, t }); }
+function sayList(lines, keep = false) { if (lines) for (const [w, t] of lines) DLG.q.push({ w, t, keep }); }
 function updateDialogue(rdt) {
   const box = ui.dlg;
   if (!DLG.cur) {
@@ -2462,6 +2513,9 @@ function clearDialogue() { DLG.q.length = 0; DLG.cur = null; ui.dlg.classList.re
 function startEnding() {
   G.mode = 'ending'; setObjective(null); clearDialogue();
   for (const h of [...G.holds.values()]) { endHold(h); dropObj(h.obj); }
+  const before = PROG.marks || 41, add = 1 + (G.stats.evicted || 0);
+  G.endMarks = { before, add, total: before + add };
+  PROG.marks = before + add;
   PROG.checkpoint = 0; PROG.done = true; saveProgress();
   const run = G.runId;
   $('fade').classList.add('on');
@@ -2472,19 +2526,26 @@ function showMoth() {
   el.classList.remove('hidden'); box.innerHTML = '';
   $('mothtally').textContent = '';
   let i = 0;
-  const lines = CHAPTER.ending;
+  const M = G.endMarks || { before: 41, add: 1, total: 42 }, n = M.add, b = G.stats.frags || 0;
+  const cap = (w) => w[0].toUpperCase() + w.slice(1);
+  const count = `${cap(words(M.total))} marks. ${n === 1 ? 'One' : cap(words(n))} more than this morning.${n > 1 ? ' You ran hot.' : ''}${b ? ` You brought ${b === 1 ? 'one' : words(b)} back. I'll ink ${b === 1 ? 'it' : 'them'}.` : ''}`;
+  const lines = [];
+  CHAPTER.ending.forEach(([w, t], k) => { lines.push([w, t === '{MARKS}' ? count : t]); if (k === 0 && G.stats.informantLost) lines.push(...CHAPTER.endingInformant); });
   const next = () => {
     if (i >= lines.length) { el.onclick = null; setTimeout(() => { el.classList.add('hidden'); $('fade').classList.remove('on'); showEnd(true); }, 900); return; }
     const [w, t] = lines[i++];
     const d = document.createElement('div'); d.className = 'ml ' + w; d.innerHTML = `<b>${WHO[w]}</b><span>${t}</span>`; box.appendChild(d);
     requestAnimationFrame(() => d.classList.add('in'));
-    if (/Forty-two/.test(t)) $('mothtally').textContent = tally(42);
+    if (/ marks\. /.test(t)) $('mothtally').textContent = tally(M.total);
     sfx.ui();
   };
   next();
   let timer = setInterval(() => { if (el.classList.contains('hidden')) { clearInterval(timer); return; } next(); if (i > lines.length) clearInterval(timer); }, 2600);
   el.onclick = () => { next(); };
 }
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+function words(n) { n = Math.round(n); if (n < 20) return ONES[n]; if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : ''); return String(n); }
 function tally(n) { let s = ''; for (let k = 0; k < n; k++) s += (k % 5 === 4) ? '̸ ' : '|'; return s; }
 
 function heroDown() {
@@ -2496,10 +2557,10 @@ function heroDown() {
 function showEnd(won) {
   G.mode = won ? 'win' : G.mode;
   if (won) sfx.win();
-  $('endtitle').textContent = won ? `CHAPTER ${CHAPTER.num} COMPLETE` : 'SIGNAL LOST';
-  $('endquote').textContent = won ? '"Count me out."' : '"Not like this. Not again."';
+  $('endtitle').textContent = won ? `CHAPTER ${CHAPTER.num} COMPLETE` : 'COUNTED';
+  $('endquote').textContent = won ? '"It is now."' : '"Not like this. Not again."';
   $('endnext').textContent = won ? 'NEXT · CHAPTER 2: THE DEPOSITORY · IN DEVELOPMENT' : `RESTART AT ${ZONES[PROG.checkpoint].name}`;
-  $('againbtn').textContent = won ? 'REPLAY CHAPTER' : 'AGAIN';
+  $('againbtn').textContent = 'AGAIN';
   const s = G.stats; const m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
   $('endstats').innerHTML = [
     [s.kills, 'CENSUS DOWN'], [s.throws, 'THROWS'], [s.maxCombo, 'BEST COMBO'], [s.catches, 'GRENADES CAUGHT'], [`${fragCount()}/${fragTotal()}`, 'MEMORIES'], ['LV ' + PROG.level, 'LEVEL'],
@@ -2610,7 +2671,7 @@ function updateUI(rdt) {
   const lvTxt = 'LV ' + PROG.level; if (ui.arm.textContent !== lvTxt) ui.arm.textContent = lvTxt;
   ui.arm.classList.toggle('pts', PROG.points > 0);
   ui.hp.style.transform = `scaleX(${clamp(hero.hp / hero.maxHp, 0, 1)})`;
-  ui.focus.style.transform = `scaleX(${clamp(hero.focus / hero.maxFocus, 0, 1)})`;
+  ui.focus.style.transform = `scaleX(${clamp(1 - hero.focus / hero.maxFocus, 0, 1)})`;
   ui.focusbar.classList.toggle('low', hero.focus < 20);
   ui.ultRing.style.strokeDashoffset = String(238.8 * (1 - G.ult / 100));
   ui.ult.classList.toggle('ready', G.ult >= 100 && !G.ultState);
@@ -2700,6 +2761,7 @@ function openArm() {
   if (G.mode === 'play' || G.mode === 'intro') G.paused = true;
   $('pause').classList.add('hidden');
   renderArm(); $('arm').classList.remove('hidden'); sfx.ui();
+  const mo = $('armmoth'); if (mo) { mo.textContent = G.armSeen ? '' : CHAPTER.armFirst; if (!G.armSeen) sfx.ink(); G.armSeen = true; }
 }
 function closeArm() {
   $('arm').classList.add('hidden');
@@ -2707,14 +2769,14 @@ function closeArm() {
   sfx.ui();
 }
 function renderArm() {
-  $('armpts').textContent = PROG.points > 0 ? `LEVEL ${PROG.level} · ${PROG.points} INK TO SPEND` : `LEVEL ${PROG.level} · ${Math.round(PROG.xp)} / ${xpToNext(PROG.level)} XP TO NEXT`;
+  $('armpts').textContent = PROG.points > 0 ? `LEVEL ${PROG.level} · ${PROG.points} INK TO SPEND` : `LEVEL ${PROG.level} · RECALL ${Math.round(PROG.xp)} / ${xpToNext(PROG.level)}`;
   $('armlist').innerHTML = SKILLS.map(sk => {
     const r = rank(sk.id), marks = '|'.repeat(r) + '<i>' + '|'.repeat(MAX_RANK - r) + '</i>';
     const gate = sk.id === 'surge' ? 'surge' : sk.id === 'root' ? 'root' : null;
     if (gate && !hasPower(gate)) return `<div class="sk locked"><div class="t"><div class="n">? ? ?</div><div class="d">A power you haven't remembered yet.</div></div><div class="r"><i>|||</i></div><button disabled>LOCKED</button></div>`;
     return `<div class="sk"><div class="t"><div class="n">${sk.ink}</div><div class="d">${sk.what}</div></div><div class="r">${marks}</div><button data-sk="${sk.id}" ${PROG.points > 0 && r < MAX_RANK ? '' : 'disabled'}>INK</button></div>`;
   }).join('');
-  $('armtally').textContent = 'IRIS CALLOWAY. THAT’S YOU.  ' + tally(PROG.done ? 42 : 41);
+  $('armtally').textContent = 'IRIS CALLOWAY. THAT’S YOU.  ' + tally(PROG.marks || 41);
   for (const b of $('armlist').querySelectorAll('button')) b.addEventListener('click', () => { if (buySkill(b.dataset.sk)) { applyStats(true); sfx.ink(); renderArm(); } });
 }
 $('armbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); initAudio(); openArm(); });
@@ -2870,6 +2932,7 @@ window.__dbg = {
   zone: (i) => { syncUnlocksForCheckpoint(i); for (const e of [...G.enemies]) removeEnemy(e); G.waveQueue = []; G.chase = null; G.mode = 'play'; G.unlocked = i; setGates(i); ensureZoneProps(i); const st = ZONES[i].start; hero.body.position.set(st[0], 0.85, st[1]); camState.init = false; enterZone(i); },
   clearZone: () => { for (const e of [...G.enemies]) removeEnemy(e); G.waveQueue = []; G.chase = null; G.stepI = ZD(G.zone).steps.length - 1; zoneCleared(); },
   step: () => G.mission,
+  dlg: () => [DLG.cur && DLG.cur.t, ...DLG.q.map(l => l.t)].filter(Boolean),
   xp: (n) => gainXP(n),
   skipBreak: () => { if (zoneBreak > 0) zoneBreak = 0.01; spawnTimer = 0; },
   arm: () => openArm(),
