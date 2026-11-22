@@ -165,6 +165,8 @@ export const CHAPTER = {
   // Rule 3 in play: overheating evicts a memory (once per area). REM takes it.
   evictFirst: [['null', "Something just went. I don't know what."], ['rem', "Got it. Least recently used. You won't miss it."]],
   evict: [['rem', 'Got it.']],
+  // the first time something changes in plain sight (under an eviction's glitch). Act 1: deniable, never explained.
+  driftNotice: [['null', '...Was that always there?'], ['rem', 'Eyes front.']],
   // her big powers are memories she lost; REM, who is made of lost memories, hands them back in rising cost: each feeds it more than the last
   unlockSurge: [['rem', 'You used to do something bigger. Shields, locks, all of it, gone in one breath. Say it.'], ['null', 'Show me the grid.']],
   unlockRewrite: [['rem', "They're stamping everything loose. Fine. Nobody stamps a wall."],

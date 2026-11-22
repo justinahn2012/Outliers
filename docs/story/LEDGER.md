@@ -1,6 +1,6 @@
 # The closed-loop ledger (v3.1)
 
-*Every question the story panel and the red team raised (`docs/story/panel/`, about 250 merged into the 90 below), its answer in `docs/STORY.md` v3.1, and where the player gets it.*
+*Every question the story panel and the red team raised (`docs/story/panel/`, about 250 merged into the 93 below), its answer in `docs/STORY.md` v3.1, and where the player gets it.*
 
 **Where:**
 - **CH1** means on screen in Chapter 1: a line, a sign, a popup or a mechanic.
@@ -130,3 +130,6 @@ No question should be left without an answer. An answer that sits only in the bi
 | 88 | Who picks the chapter, and why replay at all? | She picks the night; REM picks what surfaces. Each run costs a mark. She needs enough of herself to pay for an ending, and she needs the choice back. | ACT 3. Seeded: marks, AGAIN, rain. |
 | 89 | Where are the four million now? The 60,000? Can't a replay change who's alive? | Tombstones in the Ledger's history. A replay can't change the past. | ACT 3. |
 | 90 | What does each ending cost, and does it undo 2052? | COMMIT: converts the 60,000 onto the tick, seals, and purges the four million (she becomes Weil). DIVIDE BY ZERO: spends everything and REM, writes everyone back with the truth of 2052, leaves the policy, and deletes herself. LET REM: nothing comes back. The restored are all provisioned. | ACT 3. |
+| 91 | Did that noodle bar just turn into a laundromat? Was that sign always green? | Drift. The replay is rebuilt from what she still holds, and whatever she hasn't looked at lately comes back slightly wrong. | CH1: the drift itself; "...Was that always there?" / "Eyes front." ACT 2: named. |
+| 92 | Why does my map say PIER 8 MARKET now? | Her map drifts for places two or more areas behind her. | CH1. ACT 2. |
+| 93 | Why do the route, the ink and the Census never change? | Ink is analog (Rule 5 holds even in memory); she watches the Census all night, so it's always warm; she has walked the route forty-one times. In Act 3 the empty present doesn't drift at all. | BIBLE. ACT 3. |

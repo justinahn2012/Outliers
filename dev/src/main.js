@@ -17,6 +17,7 @@ import { staticBatch, mergeGroupByMaterial } from './batch.js';
 import { makeTrails } from './trails.js';
 import { makeTally } from './tally.js';
 import { makeTape } from './tape.js';
+import { makeDrift } from './drift.js';
 import { makeFurniture } from './furniture.js';
 import { makeProp, removeProp, setGlow, applyDamageLook, populateZone, DEFS } from './props.js';
 import { createHero, updateHeroVisual, blendLocomotion } from './hero.js';
@@ -201,6 +202,8 @@ async function boot() {
     const nb = new Set([...wet.hide, ...(level.noBatch || [])]); for (const F of level.fades) for (const o of F.objs) nb.add(o);
     G.batchStats = staticBatch(scene, { exclude: nb });
   }
+  // memory drift (STORY §8): what she hasn't looked at lately comes back slightly wrong
+  G.drift = makeDrift(); G.drift.add(level.facade.drift); G.drift.add(cyber.drift); G.drift.add(level.drift);
   // Upright characters are velocity-driven with locked rotation; cannon's friction would pin them in place,
   // so they get a frictionless material. Ragdolls drop the material and use normal friction.
   world.addContactMaterial(new CANNON.ContactMaterial(G.charMat, G.groundMat, { friction: 0, restitution: 0 }));
@@ -549,6 +552,7 @@ function evict() {
   const hp = heroCenter(); num(_v2.set(hp.x, hp.y + 2.3, hp.z), 'MEMORY EVICTED', 'psi', 1.2);
   ui.arm.classList.add("evict"); setTimeout(() => ui.arm.classList.remove("evict"), 2600);
   DLG.q.unshift(...(G.saidEvict ? CHAPTER.evict : CHAPTER.evictFirst).map(([w, t]) => ({ w, t }))); G.saidEvict = true;
+  if (G.drift && G.drift.evict() && !G.saidDrift) { G.saidDrift = true; G.pending.push(() => sayList(CHAPTER.driftNotice)); }
 }
 function spendHeat(c) { if (hero.focus < c) { noFocus(); return false; } hero.focus -= c; hero.focusDelay = 0.8; return true; }
 // tall static boxes are walls (buildings, yard walls, sheds); gates and raised cover are not
@@ -1928,6 +1932,10 @@ const NAV = (() => {
   const at = (x, z, pad = 0.3) => R.find(r => x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad) || null;
   return { R, at, last: null };
 })();
+// what her map misremembers (memory drift): only places two or more areas behind her, never where she is
+const MAP_ALTS = { 'HARROW STREET': ['HARROW ROAD', 'HARLOW STREET'], 'SIDE STREET': ['BACK STREET', 'SIDE ROW'], 'CHECKPOINT PLAZA': ['CENSUS PLAZA', 'COUNT PLAZA'],
+  'TRAM LINE': ['TRAM SPUR', 'OLD TRAM LINE'], 'TRAM CUT': ['TRAM CUTTING'], 'PIER 9 MARKET': ['PIER 8 MARKET', 'NIGHT MARKET'], 'COLD STORAGE': ['ICEHOUSE', 'COLD STORE'],
+  'GUT LANE': ['GUTTER LANE', 'GUT ALLEY'], 'YARD ROAD': ['YARD LANE'], 'THE RAIL YARD': ['THE SIDINGS', 'RAIL YARD'], 'CONTAINER YARD': ['BOX YARD'], 'TRANSIT SHED': ['FREIGHT SHED'] };
 const nav = { place: null, toastT: 0, mmT: 0, open: false, wasPaused: false };
 const mm = $('minimap'), mmx = mm.getContext('2d');
 function placeToast(name) {
@@ -2000,7 +2008,7 @@ function drawBigMap() {
     c.save(); c.translate(cx, cz); if (h > w * 1.6 && w < 70) c.rotate(-Math.PI / 2);
     c.font = (r.main ? '800 11px' : '700 9px') + ' Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = r.zi === G.zone ? '#ffffff' : r.zi < G.zone ? 'rgba(235,230,255,0.85)' : 'rgba(235,230,255,0.5)';
-    c.shadowColor = 'rgba(0,0,0,0.9)'; c.shadowBlur = 4; c.fillText(r.name, 0, 0); c.restore();
+    c.shadowColor = 'rgba(0,0,0,0.9)'; c.shadowBlur = 4; c.fillText(r.zi <= G.zone - 2 && r.shown ? r.shown : r.name, 0, 0); c.restore();
   }
   // a "YOU" tag beside her marker, on whichever side has room
   const yx = X(hp.x), yy = Y(hp.z), left = yx > W - 60;
@@ -2055,6 +2063,7 @@ function resetProps() {
 
 function enterZone(i) {
   G.zone = i; G.zState = 'fight'; G.stepI = -1; G.reinforced = false; G.mission = null;
+  if (G.drift) G.drift.zoneChanged(i);
   PROG.checkpoint = i; saveProgress();
   ensureZoneProps(i);
   nav.place = null;
@@ -2360,7 +2369,7 @@ function updateCrowd(dt) {
     else if (CROWD.calm > 2 && (CROWD.spawnT -= dt) <= 0) { spawnCitizen(spec, false); CROWD.spawnT = 2 + Math.random() * 3; }
   }
   CROWD.seamT -= dt;
-  if (CROWD.seamT <= 0 && CROWD.length) { CROWD[Math.floor(Math.random() * CROWD.length)].seam = 0.1; CROWD.seamT = 16 + Math.random() * 8; }
+  if (CROWD.seamT <= 0 && CROWD.length) { CROWD[Math.floor(Math.random() * CROWD.length)].seam = 0.1; CROWD.seamT = 16 + Math.random() * 8; if (G.drift) G.drift.seam(); }
   const hp = hero.body.position;
   for (const v of [...CROWD]) {
     const [lx, z0, z1] = v.lane, r = v.root;
@@ -2569,6 +2578,7 @@ function showEnd(won) {
 }
 
 function resetGame() {
+  if (G.drift) { if (G.mode === 'dead') G.drift.retry(); else G.driftFresh = true; }
   for (const e of [...G.enemies]) removeEnemy(e);
   for (const g of [...G.grenades]) removeGrenade(g);
   for (const B of G.bolts) scene.remove(B.m); G.bolts.length = 0;
@@ -2785,6 +2795,9 @@ $('armclose').addEventListener('click', () => closeArm());
 
 function beginRun() {
   const from = PROG.checkpoint || 0;
+  if (G.drift && !G.driftLabels) { G.driftLabels = true; for (const r of NAV.R) if (MAP_ALTS[r.name]) G.drift.addLabel(r, MAP_ALTS[r.name]); }
+  if (G.drift && G.driftFresh !== false) G.drift.begin(PROG.runs || 41, PROG.marks || 41);
+  G.driftFresh = false;
   syncUnlocksForCheckpoint(from); syncPowerButtons();
   G.mode = 'intro'; camState.init = false;
   ui.top.style.display = 'flex'; ui.btns.style.display = 'flex';
@@ -2896,6 +2909,7 @@ function renderFrame(dt, rdt) {
   FX.numbers.update(rdt, camera);
   level.update(rdt, camState.look);
   if (cyber) safe(() => cyber.update(rdt, camState.look, heroCenter()));
+  if (G.drift) safe(() => G.drift.update(rdt, camera, heroCenter(), G.mode === 'play' || G.mode === 'break'));
   if (G.digit) safe(() => G.digit.update(rdt, G.props));
   if (G.trails) safe(() => G.trails.update(G.bolts, G.props));
   if (G.tally) safe(() => G.tally.update(rdt));
@@ -2933,6 +2947,8 @@ window.__dbg = {
   clearZone: () => { for (const e of [...G.enemies]) removeEnemy(e); G.waveQueue = []; G.chase = null; G.stepI = ZD(G.zone).steps.length - 1; zoneCleared(); },
   step: () => G.mission,
   dlg: () => [DLG.cur && DLG.cur.t, ...DLG.q.map(l => l.t)].filter(Boolean),
+  drift: () => G.drift && G.drift.stats(),
+  driftNow: (n = 1) => G.drift && G.drift.force(n),
   xp: (n) => gainXP(n),
   skipBreak: () => { if (zoneBreak > 0) zoneBreak = 0.01; spawnTimer = 0; },
   arm: () => openArm(),

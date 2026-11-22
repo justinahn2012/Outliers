@@ -200,7 +200,9 @@ function mergeByMaterial(g, keep = []) {
 }
 
 export function makeCyber(scene, level, wet, world) {
-  const C = { mats: [], update: null, stats: {}, tagHooks: [], ticks: [] };
+  const C = { mats: [], update: null, stats: {}, tagHooks: [], ticks: [], drift: [] };
+  // memory drift (STORY §8): set a holo instance's cell and colours again after it was built
+  const reCell = (im, i, cellV, a, b) => { const g = im.geometry.attributes; g.aCell.setXYZW(i, cellV.x, cellV.y, cellV.z, cellV.w); g.aColA.setXYZ(i, a.r, a.g, a.b); g.aColB.setXYZ(i, b.r, b.g, b.b); g.aCell.needsUpdate = g.aColA.needsUpdate = g.aColB.needsUpdate = true; };
   // walls (tall static boxes) — strips and cables only go where there's a facade to fix them to
   const walls = (world ? world.bodies : []).filter(b => b.mass === 0 && b.shapes[0] && b.shapes[0].halfExtents && b.shapes[0].halfExtents.y >= 1.2)
     .map(b => { const h = b.shapes[0].halfExtents; return [b.position.x - h.x, b.position.x + h.x, b.position.z - h.z, b.position.z + h.z]; });
@@ -316,6 +318,10 @@ export function makeCyber(scene, level, wet, world) {
       const census = R() < 0.25, cell = census ? adRect(4 + Math.floor(R() * 3)) : adRect(Math.floor(R() * 4));
       const a = census ? AMBER : (R() < 0.5 ? CYAN : PINK), b = census ? new THREE.Color(0xffd9a0) : (a === CYAN ? PINK : CYAN);
       put(bill, P.set(cx, y, cz), E.set(-(70 * Math.PI / 180), 0, 0), bw, bh, cell, a, b);
+      if (!census) { const i = bill.count - 1, st = { ad: Math.round(cell.x * 4), pink: a === PINK };
+        C.drift.push({ x: cx, y, z: cz, r: bw * 0.6, what: 'billboard', drift(r) {
+          if (r() < 0.6) st.ad = (st.ad + 1 + Math.floor(r() * 3)) % 4; else st.pink = !st.pink;
+          const a2 = st.pink ? PINK : CYAN; reCell(bill, i, adRect(st.ad), a2, a2 === CYAN ? PINK : CYAN); return true; } }); }
       for (const sx of [-1, 1]) { const g = new THREE.BoxGeometry(0.15, 1.25, 0.15); g.translate(cx + sx * bw * 0.42, rf.h + 0.62, cz); postGeo.push(g); }
       glow(cx, rf.h + 0.04, cz + 0.6, 4, a, 0.12);
     };
@@ -555,6 +561,9 @@ export function makeCyber(scene, level, wet, world) {
       MB.makeBasis(X, Yt, Zt); QA.setFromRotationMatrix(MB);
       const w = Math.min(sh.w, 7), ki = Math.max(0, AWN_KEYS.indexOf(sh.kind));
       putQ(aw, P.set(sh.p.x + n.x * 0.85, 2.62, sh.p.z + n.z * 0.85), QA, w, 1.5, awnRect(ki < 0 ? 7 : ki), a, b);
+      { const ai = aw.count - 1, ri = rug.count;
+        sh.setAwning = () => { const rose2 = sh.light.r > sh.light.b * 1.15 || PINK_ZONES.has(zi), a2 = rose2 ? PINK : CYAN, b2 = rose2 ? new THREE.Color(0xff7ab0) : CIVIC, k2 = AWN_KEYS.indexOf(sh.kind);
+          reCell(aw, ai, awnRect(k2 < 0 ? 7 : k2), a2, b2); rugGeo.attributes.aCol.setXYZ(ri, a2.r * 0.13, a2.g * 0.13, a2.b * 0.13); rugGeo.attributes.aCol.needsUpdate = true; }; }
       const i = rug.count++; M.compose(P.set(sh.p.x + n.x * 1.0, 0.016, sh.p.z + n.z * 1.0), Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), S.set(w + 0.6, 1, 2.0)); rug.setMatrixAt(i, M);
       rugGeo.attributes.aCol.setXYZ(i, a.r * 0.13, a.g * 0.13, a.b * 0.13);
     }
@@ -735,7 +744,13 @@ export function makeCyber(scene, level, wet, world) {
         Y.set(0, Math.cos(tilt), 0).addScaledVector(Z, -Math.sin(tilt)); Z.crossVectors(X, Y);
         MB.makeBasis(X, Y, Z); QA.setFromRotationMatrix(MB);
         const c = PINK_ZONES.has(zi) || R() < 0.4 ? PINK : CYAN, h = 4 + R() * 2;
-        putQ(bl, P.set(a.x + a.nx * 0.45, 3.4 + h / 2 * Math.cos(tilt), a.z + a.nz * 0.45), QA, 0.6, h, new THREE.Vector4(Math.floor(R() * 8) / 8, 0, 1 / 8, 1), c.clone().multiplyScalar(hero ? 2.0 : 1.0), (c === PINK ? CYAN : PINK).clone().multiplyScalar(0.35));
+        const g0 = Math.floor(R() * 8);   // drawn here (same R() order as before) so the drift state knows the glyph
+        { const i = bl.count, st = { g: g0, pink: c === PINK }, gain = hero ? 2.0 : 1.0, py = 3.4 + h / 2 * Math.cos(tilt);
+          C.drift.push({ x: a.x + a.nx * 0.45, y: py, z: a.z + a.nz * 0.45, r: h * 0.55, what: 'blade', drift(r) {
+            if (r() < 0.6) st.g = (st.g + 1 + Math.floor(r() * 7)) % 8; else st.pink = !st.pink;
+            const c2 = st.pink ? PINK : CYAN; reCell(bl, i, new THREE.Vector4(st.g / 8, 0, 1 / 8, 1), c2.clone().multiplyScalar(gain), (c2 === PINK ? CYAN : PINK).clone().multiplyScalar(0.35)); return true; } });
+        }
+        putQ(bl, P.set(a.x + a.nx * 0.45, 3.4 + h / 2 * Math.cos(tilt), a.z + a.nz * 0.45), QA, 0.6, h, new THREE.Vector4(g0 / 8, 0, 1 / 8, 1), c.clone().multiplyScalar(hero ? 2.0 : 1.0), (c === PINK ? CYAN : PINK).clone().multiplyScalar(0.35));
         glow(a.x + a.nx * 1.2, 0.02, a.z + a.nz * 1.2, 2.6, c, hero ? 0.12 : 0.07);
       }
     }

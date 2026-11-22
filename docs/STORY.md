@@ -222,6 +222,21 @@ Nothing else in a replay may know about the present. There are no scenes without
   - Retries drift in small details.
   - A replay can't change what happened. Losing the informant is a corrupt recall, and Moth corrects it: "You caught him, you know. You always forget that you caught him."
 - **Iris doesn't know** she's replaying. In the parlor between chapters she's present-Iris, too evicted to notice the weeks; she believes it's the same night. The parlor has no window, and Moth keeps the door shut. "You're late." REM stretches every run.
+- **Drift.** A replay is rebuilt from what she still holds, so whatever she hasn't looked at lately comes back slightly wrong:
+    - a shop is a different shop, a name is misspelt, a sign has changed colour or logo;
+    - a window has another room behind it, an ad has changed, a tree has gone (its grate is still there);
+    - her map relabels places two or more areas behind her (PIER 8 MARKET), and sometimes two trade places.
+  - **The rules:**
+    - Nothing changes while she's looking, except one thing under an eviction's glitch.
+    - What she's near stays warm.
+    - It grows with every eviction and every replay (`src/drift.js`).
+  - **What never drifts:**
+    - Analog things (ink, paper, the chalk moth, the TIDELINES sign), because Rule 5 holds even in memory.
+    - The Census's amber, because she watches the Census all night, so it's always warm.
+    - The route and everything that matters to play, because she has walked it forty-one times.
+  - **Act 1:** it's deniable; players wonder whether they misremembered. The first change in plain sight gets one line ("...Was that always there?" / "Eyes front.").
+  - **Act 2:** she notices out loud.
+  - **Act 3:** the empty present doesn't drift at all. It's the first thing in the game that holds still.
 - **The rain is REM's.** It rains in every replay because she remembers through REM, and the puddles never ripple. "Rain is safe" is on her arm, and she believes it without knowing why. The truth: Moth inked RAIN = SAFE so she'd know that if it's raining, she's in the chair and nothing can hurt her. The parlor is the only dry place in the game, and the present is dry.
 - **The player** is her hands in the chair. The touch controls are her fingers on the armrest, and Moth watches them. In LET REM the hands become REM's.
 
@@ -334,6 +349,7 @@ Iris's goal: reach Moth's, below Pier 9, before she forgets the way. Everything 
 | **Rewrite** | Hold on a wall and a slab tears out for her to throw; hold on the street and it stands up as cover. | A decree, so the city writes it back within seconds. The slab goes home; whatever it hit stays hit. "Borrowing." |
 | **Root Access** | Time hangs, she tags, everything flies at once. | She works inside one tick. It ends in a throttle (§4). |
 | **Heat** (the bar) | Fills with every edit and cools over time. At the top: OVERHEAT. | Rule 3, played. Overheating evicts a memory (at most one per area): "Something just went." / REM: "Got it." Moth inks a mark for it. |
+| **Drift** | Shops, names, sign colours and logos, window rooms, ads, trees and map labels she hasn't looked at lately change while off screen. More with every eviction and replay. | The replay is rebuilt from what she still holds (§8). Never the route, the ink, or the Census. |
 | **Fragments** | Evicted memories surfacing; touching one takes it back from REM. | "Oh. That one was in my pile. Keep it." The ticket and the audit read REM's run count, which goes up every replay. |
 | **XP, the arm** | Recall relights cold ink. Opening the arm the first time in a run, you hear a needle: "Hold still. This one's important." | Rules 3 and 5. Moth is going over her lines now, in the chair. `INK ISN'T IN THE LEDGER`. |
 | **Moth's count** | "Forty-two marks. One more than this morning." The number is real: 41, plus one for this replay, plus one for each eviction. It goes up every time the chapter is replayed. | The frame, seeded honestly. |
@@ -361,7 +377,7 @@ Ten seeds sit on the critical path as forced lines. The rest are fragments, and 
 | "Don't worry, Iris. I've got it." | REM will remember the way. | REM has the choice. |
 | COUNT: 1 on Harrow's shutters | The street (Moth's people) answering the radio's −1: she counts. | The final count. Irony, not a leak. |
 
-**Fragments and background:** the WHY line in someone else's handwriting (Dash protected her) · the ticket and audit, forty-one times (runs) · "Count to ten, Iris. Bet you can't." · "If you're hearing this, I chose this." (on a recording; it doesn't say which) · Dash counting raindrops, stopping at zero · "For Aunt Iris." · the Halden cage that keeps the world out (so does the parlor) · iron-gall ink and burnt coffee (she's smelling the parlor) · lights under the water / "You've seen them from below." · "REM's first word was your name." · the Auditor's counter freezing on 0001 · puddles that never ripple · the crowd render seam (keep it rare) · AGAIN · the OVERCLOCK button · the TIDELINES ghost sign.
+**Fragments and background:** drift (the noodle bar that's a laundromat now, the map that says PIER 8) · the WHY line in someone else's handwriting (Dash protected her) · the ticket and audit, forty-one times (runs) · "Count to ten, Iris. Bet you can't." · "If you're hearing this, I chose this." (on a recording; it doesn't say which) · Dash counting raindrops, stopping at zero · "For Aunt Iris." · the Halden cage that keeps the world out (so does the parlor) · iron-gall ink and burnt coffee (she's smelling the parlor) · lights under the water / "You've seen them from below." · "REM's first word was your name." · the Auditor's counter freezing on 0001 · puddles that never ripple · the crowd render seam (keep it rare) · AGAIN · the OVERCLOCK button · the TIDELINES ghost sign.
 
 ---
 
@@ -376,6 +392,7 @@ Ten seeds sit on the critical path as forced lines. The rest are fragments, and 
 7. One set of numbers: 4,118,239 known bodies, 4,118,227 held (the plaza count), twelve unheld, 99.9997%, nine ticks a second, ORD 7781, 41 runs and 41 marks before Chapter 1.
 8. Moth is he. The chip is at the nape. Her mark is ∅.
 9. Bible words never go on screen: grain, physical and declared fields, leases, tombstones, holding.
+10. Drift is never explained in Act 1, and never touches the route, the ink, the Census or anything a player needs.
 
 ---
 

@@ -258,6 +258,61 @@ const SHOPS = {
   repair: { names: ['CHIP REPAIR', 'SIGNAL SHOP', 'FIXIT'], sub: 'IMPLANTS FLASHED · CASH ONLY', sign: '#3fd0ff', light: [0.9, 0.95, 1.6], wall: 0x24283a, floorA: 0x202430, floorB: 0x2c3040 },
 };
 const KIND_LIST = ['noodles', 'mart', 'laundry', 'pawn', 'bar', 'pharmacy', 'repair'];
+// neon a shop sign may drift to: never her violet, never Census amber (STORY: colour ownership)
+const SIGN_COLS = ['#ff2a8a', '#ff4040', '#48e0ff', '#7dffb0', '#40ff90', '#3fd0ff', '#f4f4ff', '#d8ff5a', '#ff6ad5'];
+// a shop logo: three styles per kind (style 2 is a monogram), drawn as neon line work, unit radius ~1
+function drawLogo(x, kind, style, cx, cy, s, col, letter) {
+  x.save(); x.translate(cx, cy);
+  x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 6; x.lineCap = 'round'; x.lineJoin = 'round'; x.shadowColor = col; x.shadowBlur = 16;
+  const P = (pts, close) => { x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a * s, b * s) : x.moveTo(a * s, b * s))); if (close) x.closePath(); x.stroke(); };
+  const C = (a, b, r, f) => { x.beginPath(); x.arc(a * s, b * s, r * s, 0, 6.2832); f ? x.fill() : x.stroke(); };
+  const A = (a, b, r, a0, a1) => { x.beginPath(); x.arc(a * s, b * s, r * s, a0, a1); x.stroke(); };
+  if (style === 2) {
+    const sh = (kind.length + letter.charCodeAt(0)) % 3;
+    if (sh === 0) C(0, 0, 0.95); else if (sh === 1) P([[0, -1], [1, 0], [0, 1], [-1, 0]], true); else P([[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]], true);
+    x.font = `900 ${Math.round(s * 1.1)}px Inter, Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(letter, 0, s * 0.06);
+    x.restore(); return;
+  }
+  const L = {
+    noodles: [() => { P([[-0.85, -0.05], [0.85, -0.05]]); A(0, -0.05, 0.85, 0, Math.PI); P([[0.05, -0.15], [0.75, -0.95]]); P([[0.3, -0.15], [0.95, -0.8]]); },
+      () => { P([[-0.85, 0.1], [0.85, 0.1]]); A(0, 0.1, 0.85, 0, Math.PI); for (const dx of [-0.4, 0, 0.4]) { x.beginPath(); x.moveTo(dx * s, -0.05 * s); x.bezierCurveTo((dx - 0.2) * s, -0.35 * s, (dx + 0.2) * s, -0.55 * s, dx * s, -0.9 * s); x.stroke(); } }],
+    mart: [() => { P([[-0.9, -0.25], [0.9, -0.25], [0.65, 0.75], [-0.65, 0.75]], true); A(0, -0.25, 0.55, Math.PI, 0); P([[-0.3, -0.1], [-0.25, 0.6]]); P([[0.3, -0.1], [0.25, 0.6]]); },
+      () => { P([[-0.95, -0.8], [0.95, -0.8], [0.95, 0.8], [-0.95, 0.8]], true); x.font = `900 ${Math.round(s * 0.95)}px Inter, Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('24', 0, s * 0.05); }],
+    laundry: [() => { P([[-0.8, -0.9], [0.8, -0.9], [0.8, 0.9], [-0.8, 0.9]], true); C(0, 0.15, 0.48); C(-0.5, -0.65, 0.06, true); P([[0.1, -0.65], [0.6, -0.65]]); },
+      () => { C(-0.35, 0.3, 0.5); C(0.45, -0.25, 0.38); C(0.3, 0.6, 0.2); C(-0.5, -0.6, 0.18); }],
+    pawn: [() => { P([[-0.9, -0.85], [0.9, -0.85]]); P([[-0.55, -0.85], [-0.55, -0.35]]); P([[0.55, -0.85], [0.55, -0.35]]); P([[0, -0.85], [0, 0.15]]); C(-0.55, -0.05, 0.3, true); C(0.55, -0.05, 0.3, true); C(0, 0.55, 0.3, true); },
+      () => { P([[-0.6, -0.55], [0.6, -0.55], [0.95, -0.15], [0, 0.9], [-0.95, -0.15]], true); P([[-0.95, -0.15], [0.95, -0.15]]); P([[-0.3, -0.55], [0, 0.9], [0.3, -0.55]]); }],
+    bar: [() => { P([[-0.85, -0.85], [0.85, -0.85], [0, 0.1]], true); P([[0, 0.1], [0, 0.75]]); P([[-0.5, 0.8], [0.5, 0.8]]); C(0.45, -0.6, 0.12, true); },
+      () => { C(0, -0.7, 0.18); P([[0, -0.5], [0, 0.85]]); P([[-0.45, -0.25], [0.45, -0.25]]); A(0, 0.15, 0.75, 0.25, Math.PI - 0.25); P([[-0.72, 0.28], [-0.85, 0.12]]); P([[0.72, 0.28], [0.85, 0.12]]); }],
+    pharmacy: [() => { P([[-0.3, -0.9], [0.3, -0.9], [0.3, -0.3], [0.9, -0.3], [0.9, 0.3], [0.3, 0.3], [0.3, 0.9], [-0.3, 0.9], [-0.3, 0.3], [-0.9, 0.3], [-0.9, -0.3], [-0.3, -0.3]], true); },
+      () => { x.save(); x.rotate(-0.6); P([[-0.35, -0.9], [0.35, -0.9], [0.35, 0.55], [-0.35, 0.55]], true); A(0, 0.55, 0.35, 0, Math.PI); P([[-0.35, -0.15], [0.35, -0.15]]); x.restore(); }],
+    repair: [() => { x.save(); x.rotate(0.8); P([[-0.12, -0.45], [-0.12, 0.95], [0.12, 0.95], [0.12, -0.45]]); A(0, -0.6, 0.38, 0.9, Math.PI * 2 + 0.25); x.restore(); },
+      () => { P([[-0.55, -0.55], [0.55, -0.55], [0.55, 0.55], [-0.55, 0.55]], true); for (const k of [-0.3, 0, 0.3]) { P([[k, -0.55], [k, -0.9]]); P([[k, 0.55], [k, 0.9]]); P([[-0.55, k], [-0.9, k]]); P([[0.55, k], [0.9, k]]); } }],
+  };
+  (L[kind] || L.repair)[style % 2]();
+  x.restore();
+}
+function shopSignTexture(name, color, sub, kind, style) {
+  const W = 1024, H = 192, [c, x] = cv(W, H);
+  x.fillStyle = 'rgba(6,6,12,0.92)'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = color; x.lineWidth = 6; x.shadowColor = color; x.shadowBlur = 18; x.strokeRect(10, 10, W - 20, H - 20);
+  drawLogo(x, kind, style, 100, H * 0.46, 58, color, name.replace(/[^A-Z0-9]/g, '')[0] || 'X');
+  const cx = 600; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let fs = 96; x.font = `900 ${fs}px Inter, Arial, sans-serif`; while (x.measureText(name).width > 790 && fs > 50) { fs -= 4; x.font = `900 ${fs}px Inter, Arial, sans-serif`; }
+  x.shadowBlur = 30; x.fillStyle = color; x.fillText(name, cx, H * 0.42); x.shadowBlur = 8; x.fillStyle = '#fff'; x.fillText(name, cx, H * 0.42);
+  x.font = '700 34px Inter, Arial, sans-serif'; x.shadowBlur = 12; x.fillStyle = color; x.fillText(sub, cx, H * 0.8);
+  return tex(c);
+}
+// a name misremembered: two letters swapped, one doubled or dropped, a plural, a stray THE
+function misremember(name, r) {
+  const k = Math.floor(r() * 5), L = name.split('');
+  const idx = () => { for (let n = 0; n < 12; n++) { const i = 1 + Math.floor(r() * (L.length - 2)); if (/[A-Z]/.test(L[i]) && /[A-Z]/.test(L[i + 1] || '')) return i; } return -1; };
+  if (k === 0) { const i = idx(); if (i > 0) { [L[i], L[i + 1]] = [L[i + 1], L[i]]; return L.join(''); } }
+  if (k === 1) { const i = idx(); if (i > 0) { L.splice(i, 0, L[i]); return L.join(''); } }
+  if (k === 2) { const i = idx(); if (i > 0 && L.length > 5) { L.splice(i, 1); return L.join(''); } }
+  if (k === 3) return /S$/.test(name) ? name.slice(0, -1) : name + 'S';
+  return /^THE /.test(name) ? name.slice(4) : 'THE ' + name;
+}
 const glowRect = (x, X, Y, W, H, col, blur = 14) => { x.save(); x.shadowColor = col; x.shadowBlur = blur; x.fillStyle = col; x.fillRect(X, Y, W, H); x.restore(); };
 const silhouette = (y, cx, base, sc, sit) => {
   y.fillStyle = 'rgba(10,8,8,0.97)';
@@ -367,7 +422,8 @@ function crackTexture() {
 // ------------------------------------------------------------------ the kit
 export function makeFacadeKit(scene, opts) {
   const { rnd, signTexture } = opts;
-  const kit = { panes: [], grid: new Map(), shops: [], mats: [], time: 0 };
+  const kit = { panes: [], grid: new Map(), shops: [], mats: [], time: 0, drift: [] };
+  let ds = 4471; const dr = () => { ds = (ds * 16807) % 2147483647; return (ds - 1) / 2147483646; };
   const cell = (x, z) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`;
   const addPane = (p) => { kit.panes.push(p); const k = cell(p.c.x, p.c.z); if (!kit.grid.has(k)) kit.grid.set(k, []); kit.grid.get(k).push(p); };
 
@@ -402,7 +458,7 @@ export function makeFacadeKit(scene, opts) {
     const kind = o.kind || KIND_LIST[Math.floor(rnd() * KIND_LIST.length)];
     const K = SHOPS[kind];
     const G0 = 0.55, G1 = 2.85, gh = G1 - G0, gy = (G0 + G1) / 2;
-    const parts = [];
+    const parts = []; let shopRef = null;
     const box = (u, y, out, bw, bh, bd) => { const g = new THREE.BoxGeometry(bw, bh, bd); g.rotateY(ry); const p = at(u, y, out); g.translate(p.x, p.y, p.z); parts.push(g); };
     // frame: kickplate, head, jambs, mullions; a door at one end
     box(0, G0 / 2, 0.06, sw + 0.3, G0, 0.14);
@@ -431,13 +487,38 @@ export function makeFacadeKit(scene, opts) {
       kit.mats.push(im);
       for (let k = 0; k < nP; k++) pane(at(-sw / 2 + (k + 0.5) * pw, gy, 0.075), ry, pw - 0.05, gh - 0.04, 'shop');
       kit.shops.push({ p: at(0, 0, 0.1), n, light: new THREE.Color(...K.light), w: sw, kind });
+      shopRef = { im, sh: kit.shops[kit.shops.length - 1], bright: o.bright ?? 1 };
     }
     // fascia: a lightbox with the shop's name
     const fasciaH = 0.62, name = closed ? 'CLOSED' : K.names[Math.floor(rnd() * K.names.length)];
     const fb = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.3, fasciaH + 0.12, 0.22), frameMat); fb.position.copy(at(0, G1 + 0.5, 0.11)); fb.rotation.y = ry; scene.add(fb);
-    const ft = signTexture(name, closed ? '#8a8a8a' : K.sign, false, closed ? 'BY ORDER OF THE CENSUS' : K.sub);
+    const logo0 = Math.floor(dr() * 3);
+    const ft = closed ? signTexture(name, '#8a8a8a', false, 'BY ORDER OF THE CENSUS') : shopSignTexture(name, K.sign, K.sub, kind, logo0);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(sw + 0.1, fasciaH), new THREE.MeshBasicMaterial({ map: ft, color: closed ? new THREE.Color(0.5, 0.5, 0.5) : new THREE.Color(1.2, 1.2, 1.2), toneMapped: false }));
     face.position.copy(at(0, G1 + 0.5, 0.225)); face.rotation.y = ry; scene.add(face);
+    // memory drift: an open shop is something REM rebuilds. Its name, colour, logo, or the whole shop can slip (STORY §8)
+    if (!closed && shopRef) {
+      face.userData.noBatch = true;
+      const st = { kind, name, col: K.sign, logo: logo0 }, base = { ...st }, c0 = at(0, 1.8, 0.5);
+      const apply = () => {
+        const K2 = SHOPS[st.kind];
+        if (!shopCache[st.kind]) shopCache[st.kind] = paintShop(st.kind);
+        const P2 = shopCache[st.kind], u = shopRef.im.uniforms;
+        u.tBack.value = P2.back; u.tMid.value = P2.mid; u.uWall.value.set(K2.wall); u.uFloorA.value.set(K2.floorA); u.uFloorB.value.set(K2.floorB || K2.floorA);
+        u.uLight.value.setRGB(...K2.light).multiplyScalar(shopRef.bright);
+        const old = face.material.map; face.material.map = shopSignTexture(st.name, st.col, K2.sub, st.kind, st.logo); old && old.dispose();
+        if (shopRef.sh.kind !== st.kind) { shopRef.sh.kind = st.kind; shopRef.sh.light.setRGB(...K2.light); shopRef.sh.setAwning && shopRef.sh.setAwning(); }
+      };
+      kit.drift.push({ x: c0.x, y: c0.y, z: c0.z, r: sw * 0.6 + 0.5, what: 'shop', state: st,
+        drift(r) {
+          const k = r();
+          if (k < 0.3) { st.kind = KIND_LIST.filter(q => q !== st.kind)[Math.floor(r() * (KIND_LIST.length - 1))]; const K2 = SHOPS[st.kind]; st.name = K2.names[Math.floor(r() * K2.names.length)]; st.col = K2.sign; st.logo = Math.floor(r() * 3); }
+          else if (k < 0.55) { const K2 = SHOPS[st.kind], others = K2.names.filter(q => q !== st.name); st.name = r() < 0.45 || !others.length ? misremember(K2.names.includes(st.name) ? st.name : base.name, r) : others[Math.floor(r() * others.length)]; }
+          else if (k < 0.78) st.col = SIGN_COLS.filter(q => q !== st.col)[Math.floor(r() * (SIGN_COLS.length - 1))];
+          else st.logo = (st.logo + 1 + Math.floor(r() * 2)) % 3;
+          apply(); return true;
+        } });
+    }
     // a striped awning on some shops (shallow, so the camera still sees in)
     if (!closed && rnd() < 0.4) {
       const ad = 0.85, aw = sw + 0.2, drop = 0.35;
@@ -545,11 +626,23 @@ export function makeFacadeKit(scene, opts) {
       const mid = rnd() < 0.55 ? Math.floor(rnd() * 3) : rnd() < 0.18 ? 3 + Math.floor(rnd() * 2) : rnd() < 0.3 ? 5 : rnd() < 0.3 ? 7 : -1;
       room.set([Math.floor(rnd() * 8), w.lit ? 0.45 + rnd() * 0.55 : 0, rnd(), mid], i * 4);
       // about one upper window in eight is an ad screen (1 in 5 of those a Census PSA)
-      if (srnd() < 0.125) { const L = srnd() < 0.2 ? SCREEN_ADS.census : SCREEN_ADS.city; room.set([L[Math.floor(srnd() * L.length)], -1, srnd(), -1], i * 4); kit.screens++; if (kit.screenAt.length < 80) kit.screenAt.push([+w.p.x.toFixed(1), +w.p.y.toFixed(1), +w.p.z.toFixed(1), +w.ry.toFixed(2)]); }
+      w.screen = 0;
+      if (srnd() < 0.125) { const L = srnd() < 0.2 ? SCREEN_ADS.census : SCREEN_ADS.city; w.screen = L === SCREEN_ADS.census ? 2 : 1; room.set([L[Math.floor(srnd() * L.length)], -1, srnd(), -1], i * 4); kit.screens++; if (kit.screenAt.length < 80) kit.screenAt.push([+w.p.x.toFixed(1), +w.p.y.toFixed(1), +w.p.z.toFixed(1), +w.ry.toFixed(2)]); }
       else barIM.setMatrixAt(nb++, M4);
       pane(w.p.clone().addScaledVector(nn, 0.07), w.ry, WW - 0.02, WH - 0.02, 'win');
     });
     inside.geometry.setAttribute('aRoom', new THREE.InstancedBufferAttribute(room, 4));
+    const aR = inside.geometry.attributes.aRoom;
+    wins.forEach((w, i) => {
+      if (w.screen === 2) return;
+      kit.drift.push({ x: w.p.x, y: w.p.y, z: w.p.z, r: 1.0, what: w.screen ? 'screen' : 'window',
+        drift(r) {
+          const o = i * 4;
+          if (w.screen) { const L = SCREEN_ADS.city.filter(q => q !== room[o]); room[o] = L[Math.floor(r() * L.length)]; }
+          else { const k = r(); if (k < 0.45) room[o] = (room[o] + 1 + Math.floor(r() * 7)) % 8; else if (k < 0.75) room[o + 1] = room[o + 1] > 0 ? 0 : 0.45 + r() * 0.55; else room[o + 3] = r() < 0.4 ? -1 : Math.floor(r() * 8); }
+          aR.needsUpdate = true; return true;
+        } });
+    });
     inside.frustumCulled = false; trimIM.castShadow = false; trimIM.receiveShadow = true;
     barIM.count = nb; barIM.receiveShadow = true;
     scene.add(inside); scene.add(trimIM); scene.add(barIM);

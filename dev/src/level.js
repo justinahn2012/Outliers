@@ -776,7 +776,11 @@ export function buildLevel(scene, world, wet) {
   { const tg = treeGeometry(), tim = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 0.6 }), L.trees.length);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
     L.trees.forEach(([x, y, z, k], i) => { M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, k * 2.39), S.setScalar(0.9 + (k * 0.137 % 1) * 0.25)); tim.setMatrixAt(i, M); });
-    tim.castShadow = true; tim.receiveShadow = true; scene.add(tim); }
+    tim.castShadow = true; tim.receiveShadow = true; scene.add(tim);
+    // memory drift: a tree can go missing (its grate stays) and come back
+    L.drift = L.drift || []; const Z0 = new THREE.Matrix4().makeScale(0, 0, 0);
+    L.trees.forEach(([x, y, z], i) => { if (y > 0.1) return; const m0 = new THREE.Matrix4(); tim.getMatrixAt(i, m0); let gone = false;
+      L.drift.push({ x, y: 3, z, r: 2.6, what: 'tree', drift() { gone = !gone; tim.setMatrixAt(i, gone ? Z0 : m0); tim.instanceMatrix.needsUpdate = true; return true; } }); }); }
   L.decals = makeDecals(scene, ZONES, { stacks: L.stacks, trees: L.trees.filter(t => t[1] < 0.1) });
   return L;
 }
