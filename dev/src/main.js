@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { G, GRP, ALL, NO_HERO, TUNE, clamp, lerp, rand, damp } from './state.js';
-import { initAudio, sfx, setHum, setMasterMuted } from './audio.js';
+import { initAudio, sfx, setHum, setMasterMuted, setListener, setFreeze, setAmbience, sfxSlots, auditionSlot, sfxPickCode, audioStats } from './audio.js';
 import { FX } from './fx.js';
 import { Tether } from './fx.js';
 import { buildLevel, buildEnvironment, Wet } from './level.js';
@@ -305,7 +305,7 @@ function onCollide(ev) {
     if (!other) { // ground / walls
       if ((e.state === 'ragdoll' || e.thrown) && impact > 9 && !e.dead) {
         const dmg = Math.round((impact - 7) * 3.2);
-        G.pending.push(() => { damageEnemy(e, dmg, null, 0, 'slam'); FX.dust(cp, 6, 2.2, 0.9); sfx.impact(impact / 20, false); addTrauma(0.12); });
+        G.pending.push(() => { damageEnemy(e, dmg, null, 0, 'slam'); FX.dust(cp, 6, 2.2, 0.9); sfx.impact(impact / 20, false, cp); addTrauma(0.12); });
       }
       return;
     }
@@ -319,7 +319,7 @@ function onCollide(ev) {
     const o = self;
     if (impact > 3.5 && (!other || other.kind !== 'enemy')) {
       G.pending.push(() => {
-        sfx.impact(clamp(impact / 22, 0.1, 1) * clamp(o.mass / 40, 0.3, 1.2), o.def.metal);
+        sfx.impact(clamp(impact / 22, 0.1, 1) * clamp(o.mass / 40, 0.3, 1.2), o.def.metal, cp);
         if (impact > 9 && o.def.metal) FX.sparks(cp, 6 + Math.min(16, impact | 0), 6);
         if (impact > 7 && o.mass > 60) { FX.dust(cp, 5, 2, 1.0); addTrauma(clamp(o.mass / 2000, 0.03, 0.2)); }
       });
@@ -337,7 +337,7 @@ function onCollide(ev) {
   } else if (self.kind === 'grenade') {
     const g = self;
     if (g.byHero && (g.thrown || g.vortex) && other && other.kind === 'enemy' && !g.exploding) { g.exploding = true; G.pending.push(() => explodeGrenade(g)); }
-    else if (impact > 2) G.pending.push(() => sfx.toss());
+    else if (impact > 2) G.pending.push(() => sfx.toss(cp));
     g.antiGrav = 0;
   }
 }
@@ -364,7 +364,7 @@ function registerHit(e, o, impact, cp) {
     if ((ox * ex + oz * ez) / ol > 0.25) {
       dmg *= 0.12; G.stats.blocks = G.stats.blocks;
       if (now - (e.lastBlockNum || -9) > 0.6) { e.lastBlockNum = now; num(_v2.set(e.body.position.x, e.body.position.y + 1.4, e.body.position.z), 'SHIELDED', 'psi', 0.75); }
-      FX.sparks(cp, 12, 6, [1, 0.7, 0.3]); sfx.block();
+      FX.sparks(cp, 12, 6, [1, 0.7, 0.3]); sfx.block(cp);
       o.body.velocity.x *= -0.4; o.body.velocity.z *= -0.4;
       if (dmg < 3) return;
     } else if (dmg >= 18) G.pending.push(() => dropShield(e, o.body.velocity));
@@ -417,7 +417,7 @@ function auditFailed(e) {
   e.failed = true; e.hp = 1; G.stats.kills++;
   gainXP(220, e.body.position);
   const p = e.body.position;
-  FX.explosion(_v2.set(p.x, 0.5, p.z), 3); sfx.explosion(); addTrauma(0.6); hitStop(0.12); screenFlash(0.4);
+  FX.explosion(_v2.set(p.x, 0.5, p.z), 3); sfx.explosion(p); addTrauma(0.6); hitStop(0.12); screenFlash(0.4);
   num(_v2.set(p.x, p.y + 2.5, p.z), 'AUDIT FAILED', 'psi', 1.6);
   G.pending.push(() => sayList(CHAPTER.auditorDown));
   e.retreating = true; cancelAttack(e); restoreGroup(e); e.state = 'retreat'; e.stateT = 0;
@@ -448,16 +448,16 @@ function kill(e, dir, force) {
   G.stats.kills++; if (!G.ultState && G.t > (G.ultLock || 0)) G.ult = hasPower('root') ? Math.min(100, G.ult + 5 * stat.ultGain()) : 0;
   gainXP(e.type === 'auditor' ? 220 : e.type === 'lamplighter' ? 260 : e.type === 'warden' ? 34 : e.type === 'lobber' ? 26 : e.type === 'clerk' ? 16 : 22, e.body.position);
   if (e.type === 'auditor') G.pending.push(() => sayList(CHAPTER.auditorDown));
-  sfx.down();
   const p = e.body.position;
+  sfx.down(p);
   FX.psi(_v2.set(p.x, p.y + 0.5, p.z), 22, 5, 0.25, 0.8);
   if (e.type === 'auditor') {
-    FX.explosion(_v2.set(p.x, 0.5, p.z), 5); sfx.explosion(); addTrauma(0.8); hitStop(0.12); screenFlash(0.5);
+    FX.explosion(_v2.set(p.x, 0.5, p.z), 5); sfx.explosion(p); addTrauma(0.8); hitStop(0.12); screenFlash(0.5);
     num(_v2.set(p.x, p.y + 2.5, p.z), 'AUDIT FAILED', 'psi', 1.6);
   }
   if (e.def.drone) {
     const big = e.type === 'lamplighter';
-    FX.explosion(_v2.set(p.x, p.y, p.z), big ? 4 : 1.2); sfx.explosion(); addTrauma(big ? 0.9 : 0.2);
+    FX.explosion(_v2.set(p.x, p.y, p.z), big ? 4 : 1.2); sfx.explosion(p); addTrauma(big ? 0.9 : 0.2);
     for (let k = 0; k < (big ? 90 : 14); k++) Powers.voxels.emit(p.x, p.y, p.z, rand(-6, 6), rand(0, 6), rand(-6, 6), rand(0.08, 0.2), rand(0.6, 1.2), 2.4, 1.2, 0.3, 9);
     if (big) { num(_v2.set(p.x, p.y + 1, p.z), 'LIGHTS OUT', 'psi', 1.6); hitStop(0.12); screenFlash(0.3); G.glitch = 1; }
     if (e.gear.spot) { e.gear.spot.visible = false; e.gear.cone.visible = false; if (e.gear.arc) e.gear.arc.visible = false; }
@@ -548,7 +548,7 @@ function evict() {
   hero.focusDelay = 2.0;
   if (G.evictZone === G.zone) return;
   G.evictZone = G.zone; G.stats.evicted = (G.stats.evicted || 0) + 1;
-  G.glitch = Math.max(G.glitch || 0, 0.9); screenFlash(0.25); sfx.radio();
+  G.glitch = Math.max(G.glitch || 0, 0.9); screenFlash(0.25); sfx.evict();
   const hp = heroCenter(); num(_v2.set(hp.x, hp.y + 2.3, hp.z), 'MEMORY EVICTED', 'psi', 1.2);
   ui.arm.classList.add("evict"); setTimeout(() => ui.arm.classList.remove("evict"), 2600);
   DLG.q.unshift(...(G.saidEvict ? CHAPTER.evict : CHAPTER.evictFirst).map(([w, t]) => ({ w, t }))); G.saidEvict = true;
@@ -595,7 +595,7 @@ function rewriteGate(g, at) {
   const sweep = level.gates.indexOf(g) >= OPENABLE;   // the market arch and Gut Lane -> Pier 9: sweep orders, held by the Auditor
   num(_v2.set(at.x, 2.6, at.z), sweep ? 'HELD BY AUDIT' : n ? `RENEWED ×${n}` : 'OFFICERS INBOUND', 'psi', 1.3);
   if (g.renewed && !sweep) g.renewed(n);
-  voxelPuff(at.x, 1.6, at.z, 14, 1.5, 1.5, 0.08, 0.5); sfx.stamp(); G.glitch = Math.max(G.glitch || 0, 0.25);
+  voxelPuff(at.x, 1.6, at.z, 14, 1.5, 1.5, 0.08, 0.5); sfx.write(at); G.glitch = Math.max(G.glitch || 0, 0.25);
   if (!G.saidGate) { G.saidGate = true; sayList(CHAPTER.rewriteGate); }
 }
 function tearWall(id, b, touch, sx, sy) {
@@ -623,7 +623,7 @@ function tearWall(id, b, touch, sx, sy) {
   if (cyber) cyber.writeBorder(face.x + n.x * 0.04, 0.75, face.z + n.z * 0.04, 1.4, 1.1, yaw);
   voxelPuff(face.x + n.x * 0.5, 1.3, face.z + n.z * 0.5, 30, 3.5, 2.5, 0.1, 0.8);
   FX.dust(_v2.set(face.x + n.x * 0.6, 1.0, face.z + n.z * 0.6), 6, 2, 0.9);
-  sfx.impact(0.8, false); sfx.stamp(); addTrauma(0.16); G.glitch = Math.max(G.glitch || 0, 0.2);
+  sfx.tear(face); addTrauma(0.16); G.glitch = Math.max(G.glitch || 0, 0.2);
   num(_v2.set(face.x + n.x, 2.6, face.z + n.z), 'REWRITE', 'psi', 0.9);
   startHold(id, o, sx, sy);
   return 'grab';
@@ -663,7 +663,7 @@ function raiseCover(p) {
   }
   for (let k = 0; k < 3; k++) voxelPuff(cx + (k - 1) * Math.cos(yaw) * 1.1, 0.2, cz - (k - 1) * Math.sin(yaw) * 1.1, 10, 1.2, 4, 0.1, 0.6);
   FX.rings.spawn(cx, 0.06, cz, 0.3, 2.4, 0.4, 0x9b7bff, 1); FX.dust(_v2.set(cx, 0.3, cz), 6, 2, 1);
-  sfx.impact(0.9, false); sfx.stamp(); addTrauma(0.18);
+  sfx.tear({ x: cx, z: cz }); addTrauma(0.18);
   return true;
 }
 function letGoOf(o) {
@@ -819,7 +819,7 @@ function startHold(id, o, x, y) {
   if (o.kind === 'prop') Powers.brackets.attach(o, o.size, 0);
   else if (o.kind === 'enemy') { const sc = o.def.scale; Powers.brackets.attach(o, _v2.set(0.85 * sc, 1.75 * sc, 0.85 * sc), -0.05 * sc); }
   else Powers.brackets.attach(o, _v2.set(0.32, 0.32, 0.32), 0);
-  sfx.lift(o.mass);
+  sfx.lift(o.mass, b.position);
   FX.psi(_v2.set(b.position.x, b.position.y, b.position.z), 18, 3, 0.26, 0.6);
   FX.rings.spawn(b.position.x, 0.06, b.position.z, 0.2, 1.4 + o.radius, 0.4, 0x9b7bff, 0.9);
   G.tutorial.grabbed = true;
@@ -983,7 +983,7 @@ function updateThrown(dt) {
     // fell in the harbor / out of bounds
     if (b.position.y < -0.9 && !o.inWater) {
       o.inWater = true;
-      FX.splash(b.position); sfx.splash();
+      FX.splash(b.position); sfx.splash(b.position);
       if (o.kind === 'enemy' && o.failed) {
         o.dead = true; setTimeout(() => { if (o.alive) removeEnemy(o); }, 900);
       } else if (o.kind === 'enemy' && o.type === 'informant') {
@@ -1025,7 +1025,7 @@ function updateThrown(dt) {
 
 // ======================= explosions / breakables =======================
 function explosion(p, r, eDmg, hDmg, byHero) {
-  FX.explosion(p, r); sfx.explosion(); addTrauma(0.6); hitStop(0.05); screenFlash(0.08);
+  FX.explosion(p, r); sfx.explosion(p); addTrauma(0.6); hitStop(0.05); screenFlash(0.08);
   if (level.facade) level.facade.blast(p, r * 1.8, 1.3);
   for (const e of [...G.enemies]) {
     if (!e.alive || e.dead) continue;
@@ -1085,7 +1085,7 @@ function destroyProp(o, src) {
   const mat = o.glowMats[0].clone(); mat.color.multiplyScalar(0.75); mat.emissive.set(0, 0, 0);
   const size = o.size.clone();
   removeProp(o);
-  sfx.impact(0.9, !!o.def.metal);
+  sfx.impact(0.9, !!o.def.metal, o.body ? o.body.position : null);
   addTrauma(0.12 + Math.min(0.3, o.mass / 900));
   if (o.def.soft) {
     // trash bags and boxes burst into litter
@@ -1164,7 +1164,7 @@ function updateGrenades(dt) {
     const rate = g.fuse < 0.8 ? 14 : g.fuse < 1.5 ? 7 : 3.5;
     const on = Math.sin(G.t * rate * Math.PI * 2) > 0;
     g.band.visible = on; g.halo.material.opacity = on ? 0.85 : 0.15; g.halo.scale.setScalar(g.held ? 1.1 : 0.75);
-    g.beepT -= dt; if (g.beepT <= 0) { g.beepT = 1 / rate; sfx.beep(g.fuse < 0.8); }
+    g.beepT -= dt; if (g.beepT <= 0) { g.beepT = 1 / rate; sfx.beep(g.fuse < 0.8, g.body ? g.body.position : g.p); }
     if (g.fuse <= 0 && !g.exploding) { g.exploding = true; explodeGrenade(g); }
   }
 }
@@ -1178,7 +1178,7 @@ function spawnBolt(from, dir, dmg = 7, shooter = null) { spawnBolt_(from, dir); 
 const boltMatHero = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.9, 3.6), toneMapped: false });
 function catchBolt(B, owner) {
   B.caught = owner; B.v0 = B.v.clone(); B.v.set(0, 0, 0); B.m.material = boltMatHero; B.life = Math.max(B.life, 6);
-  FX.rings.spawn(B.p.x, B.p.y, B.p.z, 0.1, 0.8, 0.3, 0x9b7bff, 1); FX.psi(B.p, 6, 2, 0.15, 0.3); sfx.stamp();
+  FX.rings.spawn(B.p.x, B.p.y, B.p.z, 0.1, 0.8, 0.3, 0x9b7bff, 1); FX.psi(B.p, 6, 2, 0.15, 0.3); sfx.catch(B.p);
   num(_v2.set(B.p.x, B.p.y + 0.5, B.p.z), 'CAUGHT', 'psi', 0.7);
   if (!G.saidCatch) { G.saidCatch = true; sayList([['null', 'Return to sender.']]); }
 }
@@ -1194,13 +1194,13 @@ function sendBolt(B, dir) {
   else d = dir ? dir.clone().normalize() : (B.v0 ? B.v0.clone().multiplyScalar(-1).normalize() : new THREE.Vector3(0, 0, -1));
   B.v.copy(d).multiplyScalar(32);
   B.m.lookAt(B.p.x + d.x, B.p.y + d.y, B.p.z + d.z);
-  sfx.bolt();
+  sfx.boltHero(B.p);
 }
 function spawnBolt_(from, dir) {
   const m = new THREE.Mesh(boltGeo, boltMat); m.position.copy(from); scene.add(m);
   m.lookAt(from.x + dir.x, from.y + dir.y, from.z + dir.z);
   G.bolts.push({ m, p: from.clone(), v: dir.clone().multiplyScalar(17), life: 2.4 });
-  sfx.bolt();
+  sfx.bolt(from);
 }
 function updateBolts(dt) {
   const hp = heroCenter();
@@ -1227,10 +1227,10 @@ function updateBolts(dt) {
           const dir = B.v.clone().setY(0).normalize();
           if (e.shieldUp) {
             const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
-            if (-(dir.x * fx + dir.z * fz) > 0.25) { FX.sparks(B.p, 10, 5, [0.8, 0.6, 1]); sfx.block(); num(_v2.set(ep.x, ep.y + 1.4, ep.z), 'SHIELDED', 'psi', 0.7); break; }
+            if (-(dir.x * fx + dir.z * fz) > 0.25) { FX.sparks(B.p, 10, 5, [0.8, 0.6, 1]); sfx.block(B.p); num(_v2.set(ep.x, ep.y + 1.4, ep.z), 'SHIELDED', 'psi', 0.7); break; }
           }
           damageEnemy(e, B.dmg, dir, 6, 'hit');
-          FX.sparks(B.p, 14, 6, [0.8, 0.6, 1]); FX.psi(B.p, 8, 3, 0.2, 0.4); sfx.impact(0.5, true); addTrauma(0.08);
+          FX.sparks(B.p, 14, 6, [0.8, 0.6, 1]); FX.psi(B.p, 8, 3, 0.2, 0.4); sfx.impact(0.5, true, B.p); addTrauma(0.08);
           if (B.shooter === e) num(_v2.set(ep.x, ep.y + 1.6, ep.z), 'RETURNED', 'psi', 0.9);
           break;
         }
@@ -1254,7 +1254,7 @@ function updateBolts(dt) {
       const midY = (py + B.p.y) / 2;
       if (midY > c.y + hh + 0.35 || midY < c.y - hh - 1.4) continue;
       if (segSegDist2(px, 0, pz, B.p.x, 0, B.p.z, c.x, 0, c.z, c.x, 0, c.z) < rh * rh) {
-        dead = true; G.stats.blocks++; sfx.block();
+        dead = true; G.stats.blocks++; sfx.block(B.p);
         FX.sparks(B.p, 12, 6, [1, 0.72, 0.3]); FX.psi(B.p, 8, 3, 0.2, 0.35);
         if (o.kind === 'prop') { damageProp(o, BOLT_DMG, B.p.clone(), 'bolt'); if (o.alive && !o.dying) num(_v2.set(c.x, c.y + hh + 0.5, c.z), 'BLOCKED', 'psi', 0.75); }
         else if (o.kind === 'enemy') { damageEnemy(o, 12, null, 0, 'collide'); num(_v2.set(c.x, c.y + 1, c.z), 'HUMAN SHIELD', 'psi', 0.8); }
@@ -1272,7 +1272,7 @@ function updateBolts(dt) {
       _cf.set(px, py, pz); _ct.set(B.p.x, B.p.y, B.p.z); rayResult.reset();
       world.raycastClosest(_cf, _ct, { collisionFilterMask: GRP.GROUND | GRP.PROP | GRP.STATIC | GRP.HELD, skipBackfaces: true }, rayResult);
       if (rayResult.hasHit) {
-        dead = true; FX.sparks(B.p, 8, 4); sfx.impact(0.12, true);
+        dead = true; FX.sparks(B.p, 8, 4); sfx.impact(0.12, true, B.p);
         const ho = rayResult.body && rayResult.body.userData;
         if (ho && ho.kind === 'prop') damageProp(ho, BOLT_DMG, B.p.clone(), 'bolt');
       }
@@ -1309,7 +1309,7 @@ function updateEnemy(e, dt) {
         if (e.dead) {
           // counted out: the record is deleted head to feet in 11 cm amber cells (world space), the pieces lift away
           if (!e.deleting) {
-            e.deleting = true; sfx.stamp(); FX.rings.spawn(b.position.x, 0.05, b.position.z, 0.3, 1.8, 0.5, 0xffa040, 0.9);
+            e.deleting = true; sfx.countOut(b.position); FX.rings.spawn(b.position.x, 0.05, b.position.z, 0.3, 1.8, 0.5, 0xffa040, 0.9);
             const B = e.bones || {}, hd = B.head || B.spine; const A = new THREE.Vector3(), T = new THREE.Vector3();
             if (hd) hd.getWorldPosition(A); else A.copy(b.position);
             if (B.lT && B.rT) { B.lT.getWorldPosition(T); B.rT.getWorldPosition(_v3); T.add(_v3).multiplyScalar(0.5); } else T.copy(b.position);
@@ -1371,7 +1371,7 @@ function aiBrain(e, dt, dist, nx, nz, hp) {
   const T = e.type;
   if (T === 'warden') {
     if (e.state === 'move') {
-      if (dist < 1.9 && e.atkCD <= 0) { e.state = 'windup'; e.stateT = 0; sfx.windup(); return [0, 0]; }
+      if (dist < 1.9 && e.atkCD <= 0) { e.state = 'windup'; e.stateT = 0; sfx.windup(e.body.position); return [0, 0]; }
       const k = e.shieldUp ? 1 : 1.35;
       return [nx * sp * k, nz * sp * k];
     }
@@ -1435,7 +1435,7 @@ function aiBrain(e, dt, dist, nx, nz, hp) {
   if (T === 'lamplighter') return lampBrain(e, dt, dist, nx, nz, hp);
   if (T === 'counter') {
     if (e.state === 'move') {
-      if (dist < 1.6 && e.atkCD <= 0) { e.state = 'windup'; e.stateT = 0; sfx.windup(); return [0, 0]; }
+      if (dist < 1.6 && e.atkCD <= 0) { e.state = 'windup'; e.stateT = 0; sfx.windup(e.body.position); return [0, 0]; }
       return [nx * sp, nz * sp];
     }
     if (e.state === 'windup') {
@@ -1490,7 +1490,7 @@ function aiBrain(e, dt, dist, nx, nz, hp) {
         const hv = hero.body.velocity;
         const tgt = new THREE.Vector3(hp.x + hv.x * 0.6 + rand(-0.8, 0.8), 0.2, hp.z + hv.z * 0.6 + rand(-0.8, 0.8));
         spawnGrenade(from, tgt, clamp(dist / 11, 0.8, 1.25));
-        sfx.toss();
+        sfx.toss(e.body.position);
         e.state = 'recover'; e.stateT = 0;
       }
       return [0, 0];
@@ -1507,17 +1507,17 @@ function aiBrain(e, dt, dist, nx, nz, hp) {
     }
     if (e.state === 'move') {
       if (dist < 3.4 && e.atkCD <= 0) {
-        e.state = 'slamWind'; e.stateT = 0; e.atkCD = 2.6; sfx.windup();
+        e.state = 'slamWind'; e.stateT = 0; e.atkCD = 2.6; sfx.windup(e.body.position);
         e.slamRing = FX.rings.spawn(b.position.x, 0.07, b.position.z, 4.2, 4.2, 1.0, 0xff3030, 0.9, b.position);
         return [0, 0];
       }
-      if (dist > 6.5 && e.chargeCD <= 0) { e.state = 'chargeWind'; e.stateT = 0; sfx.windup(); return [0, 0]; }
+      if (dist > 6.5 && e.chargeCD <= 0) { e.state = 'chargeWind'; e.stateT = 0; sfx.windup(e.body.position); return [0, 0]; }
       return [nx * e.def.speed, nz * e.def.speed];
     }
     if (e.state === 'slamWind') {
       if (e.stateT > 0.95) {
         e.state = 'slam'; e.stateT = 0; e.slamRing = null;
-        sfx.slam(); addTrauma(0.55);
+        sfx.slam(e.body.position); addTrauma(0.55);
         FX.dust(b.position, 18, 5, 1.4); FX.rings.spawn(b.position.x, 0.08, b.position.z, 0.5, 4.6, 0.4, 0xff7050, 1);
         if (dist < 4.3) hurtHero(24, b.position, 12);
         for (const o of G.props) { const op = o.body.position; const d = Math.hypot(op.x - b.position.x, op.z - b.position.z); if (d < 5 && !o.held) { o.body.velocity.y += 6 * (1 - d / 5) * clamp(60 / o.mass, 0.2, 1); o.body.wakeUp(); } }
@@ -1537,7 +1537,7 @@ function aiBrain(e, dt, dist, nx, nz, hp) {
         if (dist < 1.7 && !e.chargeHit) { e.chargeHit = true; hurtHero(20, b.position, 14); }
         const asp = Math.hypot(b.velocity.x, b.velocity.z);
         if (e.stateT > 0.35 && asp < 4) { // slammed into something heavy
-          e.state = 'stunned'; e.stun = 1.8; e.stateT = 0; e.charge = null; sfx.slam(); addTrauma(0.4);
+          e.state = 'stunned'; e.stun = 1.8; e.stateT = 0; e.charge = null; sfx.slam(e.body.position); addTrauma(0.4);
           num(_v2.set(b.position.x, 3, b.position.z), 'STUNNED', 'psi', 1); FX.sparks(_v2.set(b.position.x + c.x, 1.6, b.position.z + c.z), 20, 6);
           return [0, 0];
         }
@@ -1579,7 +1579,7 @@ function lampCounted(e, hp) {
     if (aliveCount() >= 7 || !hit) break;
     const r = hit[1], a = Math.random() * 6.28;
     const x = clamp(hp.x + Math.cos(a) * 6, r[0] + 1, r[1] - 1), z = clamp(hp.z + Math.sin(a) * 6, r[2] + 1, r[3] - 1);
-    const n = spawnEnemy('counter', x, z); attach(n); spawnColumn(x, z); sfx.spawn();
+    const n = spawnEnemy('counter', x, z); attach(n); spawnColumn(x, z); sfx.spawn({ x, z });
   }
   const run = G.runId;
   for (let k = 0; k < 5; k++) setTimeout(() => {
@@ -1904,7 +1904,7 @@ function pickSpawn(type) {
 function spawnNow(t) {
   const [x, z] = pickSpawn(t);
   const e = spawnEnemy(t, x + rand(-0.6, 0.6), z + rand(-0.6, 0.6)); attach(e);
-  if (G.zone === 4) FX.dust(_v2.set(e.body.position.x, 0.3, e.body.position.z), 5, 1.4, 1); else { spawnColumn(e.body.position.x, e.body.position.z); sfx.spawn(); }
+  if (G.zone === 4) FX.dust(_v2.set(e.body.position.x, 0.3, e.body.position.z), 5, 1.4, 1); else { spawnColumn(e.body.position.x, e.body.position.z); sfx.spawn(e.body.position); }
   if (t === 'warden' && !G.seenWarden) { G.seenWarden = true; }
   return e;
 }
@@ -2035,7 +2035,7 @@ $('bigmap').addEventListener('click', (e) => { if (e.target.id === 'bigmap' || e
 function setGates(upTo) { level.gates.forEach((g, i) => { if (i < upTo && i < OPENABLE) g.snapOpen(); else g.close(); }); }
 function openGate(i) {
   const g = level.gates[i]; if (!g || g.open) return;
-  g.openNow(); sfx.gate();
+  g.openNow(); sfx.gate(g.pos);
   const P = g.pos;
   for (let k = 0; k < 70; k++) { const u = rand(g.x0, g.x1); const x = g.alongZ ? P.x : u, z = g.alongZ ? u : P.z; Powers.voxels.emit(x, rand(0.2, 3.2), z, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), rand(0.08, 0.18), rand(0.5, 1.0), 2.4, 1.1, 0.25, 7); }
   G.glitch = Math.max(G.glitch, 0.4);
@@ -2064,6 +2064,7 @@ function resetProps() {
 function enterZone(i) {
   G.zone = i; G.zState = 'fight'; G.stepI = -1; G.reinforced = false; G.mission = null;
   if (G.drift) G.drift.zoneChanged(i);
+  setAmbience(i, ZONES[i].id === 'cold');
   PROG.checkpoint = i; saveProgress();
   ensureZoneProps(i);
   nav.place = null;
@@ -2204,7 +2205,7 @@ function dropShield(e, vel) {
   const o = addProp('riotshield', wp.x, wp.z, e.yaw, Math.max(1.0, wp.y)); o.zone = G.zone;
   if (vel) { o.body.velocity.set(vel.x * 0.6, 3, vel.z * 0.6); o.body.angularVelocity.set(rand(-5, 5), rand(-5, 5), rand(-5, 5)); }
   num(_v2.set(e.body.position.x, e.body.position.y + 1.4, e.body.position.z), 'SHIELD DOWN', 'psi', 0.9);
-  sfx.block(); FX.sparks(wp, 16, 6, [1, 0.7, 0.3]);
+  sfx.block(wp); FX.sparks(wp, 16, 6, [1, 0.7, 0.3]);
   if (!G.saidShield) { G.saidShield = true; sayList(CHAPTER.wardenShield); }
 }
 
@@ -2213,7 +2214,7 @@ const lockTex = (() => { const c = document.createElement('canvas'); c.width = c
 const lockIcons = [];
 for (let i = 0; i < 10; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: lockTex, color: new THREE.Color(2.4, 1.2, 0.3), transparent: true, depthTest: false, toneMapped: false })); sp.scale.setScalar(0.5); sp.visible = false; sp.renderOrder = 41; scene.add(sp); lockIcons.push(sp); }
 function lockProp(o, t) {
-  o.lockT = t; sfx.stamp();
+  o.lockT = t; sfx.stamp(o.body ? o.body.position : null);
   const p = o.body.position; FX.rings.spawn(p.x, 0.06, p.z, 0.3, 1.6, 0.5, 0xff9a30, 1);
   for (const m of o.glowMats) { m.emissive.setRGB(0.9, 0.42, 0.05); m.emissiveIntensity = 0.9; }
 }
@@ -2264,11 +2265,11 @@ function hitRelay(R, dmg, at) {
   R.lastHit = G.t; dmg = Math.round(dmg); if (dmg < 4) return;
   R.hp -= dmg;
   num(_v2.set(R.x, 5.5, R.z), String(dmg), dmg >= 40 ? 'big' : '', 1);
-  FX.sparks(at || _v2.set(R.x, 3, R.z), 14, 6, [0.9, 0.95, 1]); sfx.impact(0.7, true); addTrauma(0.12);
+  FX.sparks(at || _v2.set(R.x, 3, R.z), 14, 6, [0.9, 0.95, 1]); sfx.impact(0.7, true, { x: R.x, z: R.z }); addTrauma(0.12);
   R.g.rotation.z = rand(-0.06, 0.06);
   if (R.hp <= 0) {
     R.alive = false; world.removeBody(R.body);
-    FX.explosion(_v2.set(R.x, 4, R.z), 3); sfx.explosion(); addTrauma(0.5); G.glitch = Math.max(G.glitch, 0.7);
+    FX.explosion(_v2.set(R.x, 4, R.z), 3); sfx.explosion({ x: R.x, z: R.z }); addTrauma(0.5); G.glitch = Math.max(G.glitch, 0.7);
     for (let k = 0; k < 60; k++) Powers.voxels.emit(R.x, rand(1, 7), R.z, rand(-5, 5), rand(1, 6), rand(-5, 5), rand(0.1, 0.24), rand(0.6, 1.2), 2.3, 2.3, 2.6, 8);
     R.g.rotation.z = 1.35; R.g.position.y = -0.3; R.deadT = G.t; R.pool.position.y = 0.33;   // eye and pool die out below
     FX.sparks(_v2.set(R.x, 6.4, R.z), 20, 6, [1, 0.6, 0.1]);
@@ -2753,6 +2754,24 @@ function togglePause() {
 $('resumebtn').addEventListener('click', () => { sfx.ui(); togglePause(); });
 $('restartbtn').addEventListener('click', () => { G.paused = false; $('pause').classList.add('hidden'); resetGame(); beginRun(); });
 $('mutebtn').addEventListener('click', (e) => { muted = !muted; setMasterMuted(muted); e.target.textContent = muted ? 'SOUND: OFF' : 'SOUND: ON'; });
+// SOUND TEST: every sound slot with its candidate sets; tapping one plays the next take and makes it the pick
+function renderSoundTest() {
+  const list = $('sndlist'); list.innerHTML = '';
+  for (const r of sfxSlots()) {
+    const row = document.createElement('div'); row.className = 'sndrow';
+    row.innerHTML = `<div><b>${r.k.toUpperCase()}<i></i></b><span>${r.info}</span></div><div class="sndsets">${r.sets.map(k => `<button data-set="${k}" class="${k === r.pick ? 'on' : ''}">${k}</button>`).join('')}</div>`;
+    for (const b of row.querySelectorAll('button')) b.addEventListener('click', () => {
+      const res = auditionSlot(r.k, b.dataset.set);
+      for (const o of row.querySelectorAll('button')) o.classList.toggle('on', o === b);
+      row.querySelector('i').textContent = res && res.n > 1 ? ` ${b.dataset.set}${res.i}/${res.n}` : '';
+      $('sndcode').textContent = 'PICKS: ' + sfxPickCode();
+    });
+    list.appendChild(row);
+  }
+  $('sndcode').textContent = 'PICKS: ' + sfxPickCode();
+}
+$('sndbtn').addEventListener('click', () => { initAudio(); sfx.ui(); renderSoundTest(); $('sndtest').classList.remove('hidden'); });
+$('sndclose').addEventListener('click', () => { sfx.ui(); $('sndtest').classList.add('hidden'); });
 $('againbtn').addEventListener('click', () => { sfx.ui(); $('end').classList.add('hidden'); resetGame(); beginRun(); });
 $('startbtn').addEventListener('click', () => { initAudio(); sfx.ui(); $('title').classList.add('hidden'); beginRun(); });
 
@@ -2865,6 +2884,7 @@ function stepGame(dt, rdt) {
     safe(updateColumns, dt);
     // sync visuals; everything within reach hums faintly violet so it reads as liftable
     const hpp = heroCenter();
+    setListener(hpp.x, hpp.z); setFreeze(G.freeze || 0);
     for (const o of G.props) {
       const b = o.body;
       if (!o.held && !o.vortex) {
@@ -2922,6 +2942,8 @@ const PERF = { js: 0, render: 0, rdt: 0 }; window.__perf = PERF;
 boot();
 window.__G = G; // debug hook
 window.__dbg = {
+  audio() { initAudio(); return audioStats(); },
+  sfx(n, ...a) { initAudio(); sfx[n](...a); return audioStats(); },
   snap: () => { camState.init = false; },
   rstats: () => G.rinfo,
   drawProfile: () => new Promise(res => {

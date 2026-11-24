@@ -4,10 +4,10 @@ Touch-first telekinesis brawler. Iris Calloway, codename **Null**, came out of t
 
 Chapter 1 *Uncounted* (about 45–60 minutes): Harrow Street → Checkpoint Plaza → Tram Cut → Pier 9 Market → Cold Storage → Gut Lane → Rail Yard → Container Yard → Pier 9 → Ferry Pier → below Pier 9. Checkpoints per area, XP and levels, and a skill tree inked on her arm; progress saves on the device.
 
-**Play:** open `index.html` (it loads `pack1.js`–`pack3.js` from the same folder). Deploys as-is on Cloudflare Pages / GitHub Pages from the repo root.
+**Play:** open `index.html` (it loads `pack1.js`–`pack4.js` from the same folder; pack4 is the sound bank). Deploys as-is on Cloudflare Pages / GitHub Pages from the repo root.
 
 ## Layout
-- `index.html`, `pack1.js`, `pack2.js`, `pack3.js` — the playable build (everything flat at the root)
+- `index.html`, `pack1.js`, `pack2.js`, `pack3.js`, `pack4.js` — the playable build (everything flat at the root)
 - `dev/` — source (`src/`), HTML template, build scripts and raw assets (`assets_src/`)
 
 ## Rebuild
@@ -15,6 +15,7 @@ Chapter 1 *Uncounted* (about 45–60 minutes): Harrow Street → Checkpoint Plaz
 cd dev && npm install
 node build.js        # src/ -> ../index.html
 python3 pack.py      # assets_src/ -> ../pack1.js..pack3.js (only when assets change)
+python3 -I sfx/build_sfx.py /tmp/sfxdl   # sound picks -> assets_sfx/, src/sfx_manifest.js, ../pack4.js (needs the CC0 downloads)
 ```
 
 ## Asset credits

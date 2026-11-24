@@ -684,7 +684,7 @@ export function makeFacadeKit(scene, opts) {
     d.position.copy(P.c).addScaledVector(P.r, u).addScaledVector(P.n, 0.006); d.position.y += y; d.rotation.y = P.ry; d.rotation.z = Math.random() * 6; d.scale.setScalar(0.6 + Math.random() * 0.4);
     scene.add(d); decals.push(d); (P.decals = P.decals || []).push(d);
     if (decals.length > 40) { const old = decals.shift(); scene.remove(old); }
-    if (kit.sfx && kit.sfx.crack) kit.sfx.crack();
+    if (kit.sfx && kit.sfx.crack) kit.sfx.crack(P.c);
   };
   kit.shatter = (P, dir, force = 1) => {
     if (P.broken) return; P.broken = true;
@@ -701,7 +701,7 @@ export function makeFacadeKit(scene, opts) {
       v.x += (Math.random() - 0.5) * 1.5; v.z += (Math.random() - 0.5) * 1.5; v.y += Math.random() * 1.5 - 0.3;
       spawnShard(p, v, 0.05 + Math.random() * Math.random() * 0.28);
     }
-    if (kit.sfx && kit.sfx.glass) kit.sfx.glass(area > 2 ? 1 : 0.6);
+    if (kit.sfx && kit.sfx.glass) kit.sfx.glass(area > 2 ? 1 : 0.6, P.c);
     if (kit.onShatter) kit.onShatter(P);
   };
   const near = (x, z, rad) => { const out = []; const r = Math.ceil(rad / 6) + 1, cx = Math.floor(x / 6), cz = Math.floor(z / 6); for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const l = kit.grid.get(`${cx + i},${cz + j}`); if (l) out.push(...l); } return out; };

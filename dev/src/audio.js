@@ -1,251 +1,320 @@
-// Procedural Web Audio: no sample files, everything synthesized.
-let ctx = null, master = null, noiseBuf = null;
-let humGain = null, humOsc1 = null, humOsc2 = null, humFilter = null;
-let lastImpact = 0;
+// Sample-based audio. Real recordings (all CC0, see docs/audio/CREDITS.md) ship base64 in pack4.js,
+// are decoded once, then played with random variants and pitch, placed around Null (distance + pan),
+// through a street reverb, under two ambience beds (rain, city) that Root Access slows and muffles.
+// Each slot can hold up to three candidate sets (A/B/C); the pause menu's SOUND TEST lets the player
+// audition and pick them (saved to localStorage 'outliers.sfx').
+import { SFX } from './sfx_manifest.js';
 
-export function initAudio() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  try { ctx = new AC(); } catch (e) { ctx = null; return; }
-  master = ctx.createGain();
-  master.gain.value = 0.85;
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2;
-  master.connect(comp); comp.connect(ctx.destination);
+let ctx = null, master = null, sfxBus = null, powBus = null, uiBus = null, ambBus = null;
+let ambLP = null, sfxLP = null, rvIn = null, rvOut = null;
+let loadState = 0;               // 0 idle, 1 loading, 2 ready, -1 failed
+const BUF = new Map();           // file name -> { b: AudioBuffer, off: seconds of encoder delay to skip }
+const PICK = (() => { try { return JSON.parse(localStorage.getItem('outliers.sfx') || '{}'); } catch (e) { return {}; } })();
+const L = { x: 0, z: 0 };        // listener (Null)
+const lastT = {}, lastI = {}, voices = {};
+let allVoices = [];
+let freezeK = 0, muted = false, duckUntil = 0;
+const MASTER = 0.9;
 
-  const len = ctx.sampleRate * 2;
-  noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const d = noiseBuf.getChannelData(0);
-  let b0 = 0;
-  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b0 = 0.97 * b0 + 0.03 * w; d[i] = w * 0.6 + b0 * 2.2; }
-
-  // Rain bed
-  const rain = ctx.createBufferSource(); rain.buffer = noiseBuf; rain.loop = true;
-  const rhp = ctx.createBiquadFilter(); rhp.type = 'highpass'; rhp.frequency.value = 900;
-  const rlp = ctx.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 7000;
-  const rg = ctx.createGain(); rg.gain.value = 0.045;
-  rain.connect(rhp); rhp.connect(rlp); rlp.connect(rg); rg.connect(master); rain.start();
-  // Harbor drone
-  for (const f of [49, 49.6, 73.5]) {
-    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
-    const g = ctx.createGain(); g.gain.value = f > 60 ? 0.012 : 0.03;
-    o.connect(g); g.connect(master); o.start();
-  }
-  // Telekinetic hum (driven while holding)
-  humOsc1 = ctx.createOscillator(); humOsc1.type = 'sawtooth'; humOsc1.frequency.value = 82;
-  humOsc2 = ctx.createOscillator(); humOsc2.type = 'sine'; humOsc2.frequency.value = 164.8;
-  humFilter = ctx.createBiquadFilter(); humFilter.type = 'lowpass'; humFilter.frequency.value = 420; humFilter.Q.value = 6;
-  humGain = ctx.createGain(); humGain.gain.value = 0;
-  const lfo = ctx.createOscillator(); lfo.frequency.value = 5.5;
-  const lfoG = ctx.createGain(); lfoG.gain.value = 120;
-  lfo.connect(lfoG); lfoG.connect(humFilter.frequency);
-  humOsc1.connect(humFilter); humOsc2.connect(humFilter); humFilter.connect(humGain); humGain.connect(master);
-  humOsc1.start(); humOsc2.start(); lfo.start();
-}
-
-export function setMasterMuted(m) { if (master) master.gain.value = m ? 0 : 0.85; }
-
-function noise(t0, dur, type, f0, f1, q, peak, attack = 0.005) {
-  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
-  s.playbackRate.value = 0.8 + Math.random() * 0.4;
-  const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
-  f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  s.connect(f); f.connect(g); g.connect(master);
-  s.start(t0, Math.random() * 1.5); s.stop(t0 + dur + 0.05);
-}
-function tone(t0, dur, type, f0, f1, peak, attack = 0.004) {
-  const o = ctx.createOscillator(); o.type = type;
-  o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t0 + dur);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
-}
-
-export const sfx = {
-  lift(mass) {
-    if (!ctx) return; const t = ctx.currentTime;
-    const heavy = Math.min(1, mass / 300);
-    tone(t, 0.45 + heavy * 0.4, 'sine', 140 - heavy * 70, 420 - heavy * 220, 0.22, 0.02);
-    noise(t, 0.5 + heavy * 0.5, 'bandpass', 300, 1400 - heavy * 900, 3, 0.25, 0.05);
-  },
-  throw(power) {
-    if (!ctx) return; const t = ctx.currentTime;
-    noise(t, 0.32, 'bandpass', 2200, 380, 1.4, 0.35 + power * 0.25, 0.01);
-    tone(t, 0.25, 'triangle', 520, 140, 0.12);
-  },
-  impact(intensity, metal) {
-    if (!ctx) return; const t = ctx.currentTime;
-    if (t - lastImpact < 0.035) return; lastImpact = t;
-    const k = Math.min(1, intensity);
-    noise(t, 0.12 + k * 0.25, 'lowpass', 2600 * (0.5 + k), 200, 0.7, 0.25 + k * 0.6, 0.002);
-    tone(t, 0.18 + k * 0.2, 'sine', 120 + Math.random() * 30, 42, 0.3 + k * 0.5, 0.002);
-    if (metal) {
-      for (const f of [612, 917, 1483]) tone(t, 0.25 + k * 0.4, 'triangle', f * (0.9 + Math.random() * 0.2), f * 0.97, 0.045 + k * 0.05, 0.002);
-    }
-  },
-  explosion() {
-    if (!ctx) return; const t = ctx.currentTime;
-    noise(t, 1.6, 'lowpass', 5000, 90, 0.5, 1.0, 0.003);
-    tone(t, 0.9, 'sine', 90, 28, 1.0, 0.003);
-    noise(t + 0.05, 0.9, 'bandpass', 900, 160, 1.2, 0.35, 0.02);
-  },
-  bolt() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.16, 'sawtooth', 1600, 300, 0.09);
-    noise(t, 0.08, 'highpass', 3000, 2000, 0.7, 0.1);
-  },
-  block() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.2, 'square', 880, 1320, 0.06); noise(t, 0.12, 'highpass', 4000, 1500, 0.8, 0.18);
-  },
-  hurt() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.3, 'sine', 160, 50, 0.6); noise(t, 0.22, 'lowpass', 1200, 200, 1, 0.4);
-  },
-  crunch() {
-    if (!ctx) return; const t = ctx.currentTime;
-    noise(t, 0.14, 'lowpass', 2400, 200, 0.8, 0.28, 0.002);
-    tone(t, 0.12, 'triangle', 300 + Math.random() * 200, 90, 0.12, 0.002);
-  },
-  shatter() {
-    if (!ctx) return; const t = ctx.currentTime;
-    for (let i = 0; i < 4; i++) tone(t + i * 0.018, 0.25, 'triangle', 2400 + Math.random() * 2600, 1800, 0.035, 0.002);
-    noise(t, 0.2, 'highpass', 6000, 3000, 0.8, 0.12, 0.002);
-  },
-  // a pane going: the burst, then the pieces landing for the next second
-  glass(big = 1) {
-    if (!ctx) return; const t = ctx.currentTime;
-    noise(t, 0.35 * big + 0.1, 'highpass', 5200, 2600, 0.7, 0.22 * big + 0.08, 0.001);
-    noise(t, 0.12, 'bandpass', 2400, 900, 1.2, 0.12 * big, 0.001);
-    for (let i = 0; i < 7 + big * 8; i++) tone(t + Math.random() * 0.06, 0.18 + Math.random() * 0.3, 'triangle', 2800 + Math.random() * 4600, 2200 + Math.random() * 1500, 0.03 * big + 0.012, 0.001);
-    for (let i = 0; i < 5 + big * 7; i++) { const d = 0.18 + Math.random() * 0.9; tone(t + d, 0.06 + Math.random() * 0.08, 'triangle', 3500 + Math.random() * 4000, 3000, 0.012 + Math.random() * 0.018, 0.001); }
-  },
-  crack() {
-    if (!ctx) return; const t = ctx.currentTime;
-    noise(t, 0.08, 'highpass', 4200, 2600, 1.5, 0.12, 0.001);
-    tone(t, 0.09, 'triangle', 5200 + Math.random() * 1500, 3800, 0.03, 0.001);
-  },
-  surgeCharge() {
-    if (!ctx) return; const t = ctx.currentTime;
-    [660, 880, 1320].forEach((f, i) => tone(t + i * 0.035, 0.05, 'square', f, f, 0.05, 0.002));
-    noise(t, 0.16, 'bandpass', 400, 4200, 6, 0.35, 0.12);
-    tone(t, 0.16, 'sine', 90, 260, 0.3, 0.1);
-  },
-  // digital burst: sub drop, a crushed blast, a falling square sweep and stuttering static
-  surge() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 1.0, 'sine', 150, 28, 1.0, 0.003);
-    noise(t, 0.7, 'lowpass', 6000, 120, 0.9, 0.85, 0.002);
-    tone(t, 0.35, 'square', 1760, 110, 0.07, 0.002);
-    tone(t + 0.01, 0.28, 'sawtooth', 2400, 300, 0.05, 0.002);
-    for (let i = 0; i < 10; i++) {
-      const f = 900 + Math.random() * 5000;
-      noise(t + 0.04 + i * 0.03, 0.022, 'bandpass', f, f, 3, 0.22 * (1 - i / 11), 0.001);
-    }
-  },
-  // time stops: a tape-stop sweep down and a high ping
-  inhale() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.7, 'sawtooth', 520, 40, 0.14, 0.005);
-    tone(t, 0.9, 'sine', 180, 30, 0.6, 0.005);
-    tone(t + 0.02, 1.4, 'sine', 2637, 2637, 0.05, 0.004);
-    noise(t, 0.5, 'lowpass', 3000, 80, 0.8, 0.4, 0.004);
-  },
-  tag(n) {
-    if (!ctx) return; const t = ctx.currentTime;
-    const f = 880 * Math.pow(2, ((n * 2) % 14) / 12);
-    tone(t, 0.06, 'square', f, f, 0.045, 0.001);
-    tone(t, 0.04, 'sine', f * 2, f * 2, 0.03, 0.001);
-  },
-  // tagged things hang: a low drone under fast processing ticks
-  vortex() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 1.7, 'sawtooth', 55, 70, 0.1, 0.3);
-    noise(t, 1.7, 'bandpass', 600, 2200, 8, 0.18, 0.4);
-    for (let i = 0; i < 14; i++) { const f = [440, 660, 550, 880][i % 4]; tone(t + 0.1 + i * 0.105, 0.035, 'square', f, f, 0.025 + i * 0.002, 0.001); }
-  },
-  release() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 1.4, 'sine', 140, 24, 1.0, 0.003);
-    noise(t, 1.6, 'lowpass', 7000, 70, 0.6, 1.0, 0.003);
-    tone(t, 0.5, 'square', 2200, 80, 0.08, 0.002);
-    for (let i = 0; i < 14; i++) {
-      const f = 700 + Math.random() * 6000;
-      noise(t + 0.03 + i * 0.028, 0.02, 'bandpass', f, f, 3, 0.25 * (1 - i / 15), 0.001);
-    }
-  },
-  gate() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.5, 'square', 1200, 90, 0.07, 0.002);
-    for (let i = 0; i < 8; i++) { const f = 600 + Math.random() * 4000; noise(t + i * 0.03, 0.025, 'bandpass', f, f, 3, 0.18, 0.001); }
-    tone(t, 0.6, 'sine', 120, 40, 0.5, 0.003);
-  },
-  radio() {
-    if (!ctx) return; const t = ctx.currentTime;
-    noise(t, 0.12, 'bandpass', 2400, 1800, 4, 0.12, 0.002); tone(t + 0.02, 0.05, 'square', 1500, 1500, 0.025, 0.001);
-  },
-  rem() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.09, 'sine', 1760, 880, 0.03, 0.002); tone(t + 0.05, 0.08, 'sine', 2637, 2637, 0.02, 0.002);
-  },
-  levelUp() {
-    if (!ctx) return; const t = ctx.currentTime;
-    [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.07, 0.4, 'triangle', f, f, 0.1, 0.005));
-  },
-  stamp() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.08, 'square', 300, 120, 0.08, 0.001); noise(t, 0.06, 'lowpass', 1800, 300, 1, 0.25, 0.001);
-  },
-  ink() {
-    if (!ctx) return; const t = ctx.currentTime;
-    noise(t, 0.25, 'bandpass', 180, 220, 8, 0.25, 0.01); tone(t, 0.18, 'square', 90, 90, 0.04, 0.005);
-  },
-  beep(hi) {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.07, 'square', hi ? 1760 : 1320, hi ? 1760 : 1320, 0.035, 0.002);
-  },
-  toss() {
-    if (!ctx) return; const t = ctx.currentTime;
-    noise(t, 0.2, 'bandpass', 900, 500, 2, 0.15);
-  },
-  spawn() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.5, 'sine', 1200, 300, 0.08, 0.01); noise(t, 0.5, 'highpass', 5000, 1200, 0.6, 0.12, 0.02);
-  },
-  down() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.5, 'triangle', 300, 70, 0.15); noise(t, 0.4, 'lowpass', 800, 150, 1, 0.3);
-  },
-  slam() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.8, 'sine', 70, 25, 1.0, 0.003); noise(t, 0.7, 'lowpass', 1800, 80, 0.8, 0.9, 0.003);
-  },
-  windup() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.5, 'sawtooth', 70, 160, 0.08, 0.05);
-  },
-  splash() {
-    if (!ctx) return; const t = ctx.currentTime;
-    noise(t, 0.8, 'lowpass', 4000, 300, 0.8, 0.5, 0.01);
-  },
-  ui() {
-    if (!ctx) return; const t = ctx.currentTime;
-    tone(t, 0.12, 'sine', 660, 990, 0.1);
-  },
-  win() {
-    if (!ctx) return; const t = ctx.currentTime;
-    [392, 523, 659, 784].forEach((f, i) => tone(t + i * 0.12, 0.9, 'triangle', f, f, 0.12, 0.01));
-  },
+// per-slot mix: g gain, pj pitch jitter, max voices, gap min seconds between starts, rv reverb send,
+// bus ('sfx' world, 'pow' her powers, 'ui' interface), d distance scale (bigger = carries further)
+const MIX = {
+  hit:      { g: 0.75, pj: 0.08, max: 4, gap: 0.035, rv: 0.10 },
+  hitMetal: { g: 0.62, pj: 0.07, max: 4, gap: 0.035, rv: 0.14 },
+  thud:     { g: 0.70, pj: 0.06, max: 2, gap: 0.08, rv: 0.10 },
+  tap:      { g: 0.35, pj: 0.12, max: 3, gap: 0.05, rv: 0.06 },
+  boom:     { g: 1.00, pj: 0.06, max: 3, gap: 0.06, rv: 0.30, d: 2.2 },
+  debris:   { g: 0.45, pj: 0.08, max: 2, gap: 0.1, rv: 0.12 },
+  glass:    { g: 0.55, pj: 0.07, max: 4, gap: 0.03, rv: 0.16 },
+  glassBig: { g: 0.70, pj: 0.06, max: 3, gap: 0.05, rv: 0.18 },
+  crack:    { g: 0.35, pj: 0.10, max: 3, gap: 0.04, rv: 0.08 },
+  splash:   { g: 0.70, pj: 0.08, max: 3, gap: 0.06, rv: 0.10 },
+  slam:     { g: 0.95, pj: 0.05, max: 2, gap: 0.1, rv: 0.22, d: 1.6 },
+  bodyfall: { g: 0.55, pj: 0.08, max: 3, gap: 0.06, rv: 0.08 },
+  countout: { g: 0.32, pj: 0.06, max: 3, gap: 0.08, rv: 0.12 },
+  hurt:     { g: 0.80, pj: 0.08, max: 2, gap: 0.08, rv: 0.04, bus: 'pow' },
+  block:    { g: 0.55, pj: 0.08, max: 3, gap: 0.05, rv: 0.12 },
+  windup:   { g: 0.42, pj: 0.06, max: 3, gap: 0.12, rv: 0.06 },
+  shot:     { g: 0.42, pj: 0.10, max: 4, gap: 0.05, rv: 0.16, d: 1.5 },
+  shotHero: { g: 0.55, pj: 0.06, max: 3, gap: 0.05, rv: 0.14, bus: 'pow' },
+  spawn:    { g: 0.50, pj: 0.06, max: 3, gap: 0.12, rv: 0.20, d: 1.4 },
+  stamp:    { g: 0.55, pj: 0.07, max: 2, gap: 0.08, rv: 0.10 },
+  beep:     { g: 0.28, pj: 0.0, max: 2, gap: 0.05, rv: 0.06 },
+  radio:    { g: 0.40, pj: 0.04, max: 1, gap: 0.25, rv: 0.0, bus: 'ui' },
+  catch:    { g: 0.50, pj: 0.06, max: 3, gap: 0.06, rv: 0.10, bus: 'pow' },
+  write:    { g: 0.55, pj: 0.05, max: 2, gap: 0.1, rv: 0.12, bus: 'pow' },
+  tear:     { g: 0.85, pj: 0.05, max: 2, gap: 0.1, rv: 0.20, bus: 'pow' },
+  lift:     { g: 0.45, pj: 0.05, max: 3, gap: 0.06, rv: 0.08, bus: 'pow' },
+  throw:    { g: 0.55, pj: 0.07, max: 3, gap: 0.05, rv: 0.06, bus: 'pow' },
+  charge:   { g: 0.55, pj: 0.03, max: 1, gap: 0.1, rv: 0.10, bus: 'pow' },
+  surge:    { g: 1.00, pj: 0.04, max: 2, gap: 0.1, rv: 0.28, bus: 'pow' },
+  glitch:   { g: 0.40, pj: 0.08, max: 2, gap: 0.08, rv: 0.06, bus: 'pow' },
+  freeze:   { g: 0.80, pj: 0.0, max: 1, gap: 0.3, rv: 0.25, bus: 'pow' },
+  tag:      { g: 0.32, pj: 0.0, max: 4, gap: 0.03, rv: 0.10, bus: 'pow' },
+  hang:     { g: 0.55, pj: 0.0, max: 1, gap: 0.3, rv: 0.20, bus: 'pow' },
+  release:  { g: 1.00, pj: 0.03, max: 1, gap: 0.3, rv: 0.35, bus: 'pow' },
+  gate:     { g: 0.60, pj: 0.04, max: 2, gap: 0.2, rv: 0.20 },
+  rem:      { g: 0.30, pj: 0.02, max: 1, gap: 0.15, rv: 0.08, bus: 'ui' },
+  levelup:  { g: 0.45, pj: 0.0, max: 1, gap: 0.3, rv: 0.20, bus: 'ui' },
+  win:      { g: 0.55, pj: 0.0, max: 1, gap: 0.5, rv: 0.25, bus: 'ui' },
+  ink:      { g: 0.40, pj: 0.04, max: 1, gap: 0.2, rv: 0.04, bus: 'ui' },
+  ui:       { g: 0.35, pj: 0.03, max: 2, gap: 0.04, rv: 0.0, bus: 'ui' },
+  evict:    { g: 0.60, pj: 0.0, max: 1, gap: 0.5, rv: 0.20, bus: 'pow' },
+};
+// what each slot is, for the sound test board
+export const SFX_INFO = {
+  hit: 'prop / body hits (wood, concrete)', hitMetal: 'metal prop hits', thud: 'heavy-hit low end', tap: 'light knocks, tossed bits',
+  boom: 'explosions', debris: 'explosion debris tail', glass: 'window pane breaks', glassBig: 'big pane breaks', crack: 'glass cracks (bolts)',
+  splash: 'prop into the water', slam: 'Warden shield slam / charge stun', bodyfall: 'officer goes down', countout: '"counted out" dissolve',
+  hurt: 'Null takes a hit', block: 'shield blocks a bolt', windup: 'enemy attack tell', shot: 'Census bolt fired', shotHero: 'Null sends a bolt back',
+  spawn: 'officer provisioned (light column)', stamp: 'Clerk stamps a prop / seal', beep: 'lobber charge fuse', radio: 'dispatch / SIGHTED',
+  catch: 'Null catches a bolt', write: 'Rewrite on a cordon gate', tear: 'Rewrite tears a wall / raises cover', lift: 'grab (scan up)', throw: 'throw / flick',
+  charge: 'Surge charge', surge: 'Surge burst', glitch: 'glitch layer', freeze: 'Root Access: time stops', tag: 'Root Access: tag tick',
+  hang: 'Root Access: everything hangs', release: 'Root Access: flung at once', gate: 'gate opens', rem: 'REM line blip', levelup: 'level up / fragment',
+  win: 'chapter cleared', ink: 'tattoo ink (the arm)', ui: 'buttons', evict: 'memory evicted (overheat)',
 };
 
-export function setHum(level, heavy) {
-  if (!ctx || !humGain) return;
-  const t = ctx.currentTime;
-  humGain.gain.setTargetAtTime(Math.min(0.09, level * 0.07), t, 0.08);
-  humOsc1.frequency.setTargetAtTime(82 - heavy * 30, t, 0.2);
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+export function initAudio() {
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); unlock(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { try { ctx = new AC(); } catch (e2) { ctx = null; return; } }
+  master = ctx.createGain(); master.gain.value = muted ? 0 : MASTER;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
+  master.connect(comp); comp.connect(ctx.destination);
+  // world sounds pass a lowpass that closes while time is frozen; her powers and the UI do not
+  sfxLP = ctx.createBiquadFilter(); sfxLP.type = 'lowpass'; sfxLP.frequency.value = 20000; sfxLP.Q.value = 0.5;
+  sfxBus = ctx.createGain(); sfxBus.connect(sfxLP); sfxLP.connect(master);
+  powBus = ctx.createGain(); powBus.connect(master);
+  uiBus = ctx.createGain(); uiBus.connect(master);
+  ambLP = ctx.createBiquadFilter(); ambLP.type = 'lowpass'; ambLP.frequency.value = 18000; ambLP.Q.value = 0.4;
+  ambBus = ctx.createGain(); ambBus.gain.value = 1; ambBus.connect(ambLP); ambLP.connect(master);
+  // a wet street: short dark stereo reverb on a send
+  try {
+    const cv = ctx.createConvolver(); cv.buffer = makeIR(1.7, 2.6); rvIn = ctx.createGain(); rvOut = ctx.createGain(); rvOut.gain.value = 0.55;
+    rvIn.connect(cv); cv.connect(rvOut); rvOut.connect(master);
+  } catch (e) { rvIn = null; }
+  unlock();
+  loadSfx();
 }
+// iOS: start one silent buffer inside the gesture so the context really runs
+function unlock() {
+  if (!ctx) return;
+  try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); } catch (e) { /* fine */ }
+}
+function makeIR(sec, decay) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c); let lp = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / n, k = 0.55 - 0.45 * t;               // darker as it decays
+      lp += k * ((Math.random() * 2 - 1) - lp);
+      d[i] = lp * Math.pow(1 - t, decay) * (i < sr * 0.012 ? i / (sr * 0.012) : 1);
+    }
+  }
+  return b;
+}
+
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+function b64ToBuf(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+function decode(ab) { return new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }); }
+// mp3 decoders may leave the encoder's priming silence in front: find where the sound starts
+function startOffset(b) {
+  const d = b.getChannelData(0), lim = Math.min(d.length, Math.floor(b.sampleRate * 0.08));
+  for (let i = 0; i < lim; i++) if (Math.abs(d[i]) > 0.004) return Math.max(0, i - Math.floor(b.sampleRate * 0.0015)) / b.sampleRate;
+  return 0;
+}
+async function loadSfx() {
+  if (loadState) return; loadState = 1;
+  try { if (!window.__AP || !Object.keys(window.__AP).some(k => k.startsWith('sfx/'))) await loadScript('pack4.js'); } catch (e) { /* loose files */ }
+  const AP = window.__AP || {};
+  const names = Object.keys(SFX.files);
+  // ambience and the slots heard first decode first
+  names.sort((a, b) => (SFX.files[b].p || 0) - (SFX.files[a].p || 0));
+  let ok = 0, next = 0;
+  const one = async (n) => {
+    try {
+      const key = 'sfx/' + n + '.mp3';
+      let ab;
+      if (AP[key]) { ab = b64ToBuf(AP[key]); AP[key] = null; } else { const r = await fetch(key); if (!r.ok) throw 0; ab = await r.arrayBuffer(); }
+      const b = await decode(ab);
+      BUF.set(n, { b, off: startOffset(b) }); ok++;
+      if (SFX.loops[n] !== undefined) startLoop(n);
+    } catch (e) { /* skip this one */ }
+  };
+  // a few decodes in flight at once (decoding runs off the main thread)
+  const worker = async () => { while (next < names.length) await one(names[next++]); };
+  await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+  loadState = ok ? 2 : -1;
+}
+
+// ---------- ambience beds (native loops over the exact encoded length, pre-crossfaded at build)
+const LOOPS = {};
+const AMB = { rain: 0.30, city: 0.16, water: 0.0, hum: 0 };
+function startLoop(n) {
+  const e = BUF.get(n), info = SFX.loops[n]; if (!e || LOOPS[n]) return;
+  const s = ctx.createBufferSource(); s.buffer = e.b; s.loop = true;
+  s.loopStart = e.off; s.loopEnd = Math.min(e.b.duration, e.off + info.n / 44100);
+  const g = ctx.createGain(); g.gain.value = 0;
+  s.connect(g);
+  if (n === 'hum') g.connect(powBus); else g.connect(ambBus);
+  s.start(ctx.currentTime + 0.05, e.off + Math.random() * (info.n / 44100) * 0.8);
+  LOOPS[n] = { s, g };
+  if (n !== 'hum') g.gain.setTargetAtTime(AMB[n] || 0, ctx.currentTime, 1.2);
+}
+// zone ambience: indoors (Cold Storage) muffles the rain, docks and ferry add harbour water
+export function setAmbience(zone, indoor) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  AMB.rain = indoor ? 0.12 : 0.30; AMB.city = indoor ? 0.05 : 0.16;
+  AMB.water = zone >= 8 ? 0.22 : zone === 7 || zone === 3 ? 0.08 : 0;
+  for (const n of ['rain', 'city', 'water']) if (LOOPS[n]) LOOPS[n].g.gain.setTargetAtTime(AMB[n], t, 1.5);
+  ambLP.frequency.setTargetAtTime(indoor ? 900 : 18000, t, 0.6);
+}
+
+// ---------- the player
+function chosen(slot) {
+  const sets = SFX.slots[slot]; if (!sets) return null;
+  const k = PICK[slot] && sets[PICK[slot]] ? PICK[slot] : 'A';
+  return sets[k] || sets.A;
+}
+function busFor(m) { return m.bus === 'pow' ? powBus : m.bus === 'ui' ? uiBus : sfxBus; }
+function play(slot, o = {}) {
+  if (!ctx || ctx.state === 'closed') return null;
+  const m = MIX[slot] || {};
+  const files = (o.set ? (SFX.slots[slot] || {})[o.set] : chosen(slot)) || [];
+  if (!files.length) return null;
+  const now = ctx.currentTime, t = now + (o.delay || 0);
+  if (!o.delay && !o.force && m.gap && now - (lastT[slot] ?? -9) < m.gap) return null;
+  lastT[slot] = now;
+  let i = (Math.random() * files.length) | 0;
+  if (files.length > 1 && i === lastI[slot]) i = (i + 1 + ((Math.random() * (files.length - 1)) | 0)) % files.length;
+  if (o.idx !== undefined) i = o.idx % files.length;
+  lastI[slot] = i;
+  const e = BUF.get(files[i]); if (!e) return null;
+  let gain = (m.g ?? 0.6) * (o.gain ?? 1), pan = 0, far = 0;
+  if (o.at && o.at.x !== undefined) {
+    const dx = o.at.x - L.x, dz = o.at.z - L.z, d = Math.hypot(dx, dz) / (m.d || 1);
+    gain *= 1 / (1 + Math.max(0, d - 5) * 0.085);
+    pan = clamp(dx / 16, -0.7, 0.7); far = clamp((d - 12) / 34, 0, 1);
+  }
+  if (gain < 0.008) return null;
+  const s = ctx.createBufferSource(); s.buffer = e.b;
+  const pj = o.pj ?? m.pj ?? 0.05;
+  s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * pj);
+  const g = ctx.createGain(); g.gain.value = gain;
+  let node = s;
+  const lp = o.lp || (far > 0.04 ? 18000 * Math.pow(0.1, far) : 0);
+  if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.5; node.connect(f); node = f; }
+  node.connect(g); node = g;
+  if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); node = p; }
+  node.connect(o.bus === 'ui' ? uiBus : busFor(m));
+  const rv = (o.rv ?? m.rv ?? 0) * (1 + far * 1.5);
+  if (rv > 0 && rvIn) { const sg = ctx.createGain(); sg.gain.value = rv; node.connect(sg); sg.connect(rvIn); }
+  const dur = o.dur || 0;
+  if (dur) s.start(t, e.off + (o.from || 0), dur + 0.4); else s.start(t, e.off + (o.from || 0));
+  if (dur) { g.gain.setValueAtTime(gain, t + dur); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.35); }
+  const v = { s, g, t };
+  const vs = (voices[slot] = voices[slot] || []);
+  vs.push(v); allVoices.push(v);
+  s.onended = () => { const a = voices[slot]; const k = a.indexOf(v); if (k >= 0) a.splice(k, 1); const j = allVoices.indexOf(v); if (j >= 0) allVoices.splice(j, 1); };
+  if (vs.length > (m.max || 4)) stopVoice(vs[0]);
+  if (allVoices.length > 30) stopVoice(allVoices[0]);
+  return v;
+}
+function stopVoice(v) {
+  try { const t = ctx.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0.0001, t + 0.04); v.s.stop(t + 0.05); } catch (e) { /* done */ }
+}
+// big moments push the beds down for a beat
+function duck(amount, sec) {
+  if (!ctx) return; const t = ctx.currentTime;
+  ambBus.gain.cancelScheduledValues(t); ambBus.gain.setValueAtTime(ambBus.gain.value, t);
+  ambBus.gain.linearRampToValueAtTime(1 - amount, t + 0.03); ambBus.gain.setTargetAtTime(1, t + sec, 0.5);
+  duckUntil = t + sec;
+}
+
+export function setListener(x, z) { L.x = x; L.z = z; }
+export function setMasterMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : MASTER, ctx.currentTime, 0.02); }
+// Root Access: time stops -> the world goes dull and slow, the beds sag, her sounds stay crisp
+export function setFreeze(k) {
+  if (!ctx || Math.abs(k - freezeK) < 0.01) return; freezeK = k;
+  const t = ctx.currentTime;
+  sfxLP.frequency.setTargetAtTime(20000 * Math.pow(0.03, k), t, 0.05);
+  ambLP.frequency.setTargetAtTime(18000 * Math.pow(0.025, k), t, 0.05);
+  for (const n of ['rain', 'city', 'water']) if (LOOPS[n]) LOOPS[n].s.playbackRate.setTargetAtTime(1 - 0.55 * k, t, 0.08);
+}
+let humLevel = 0;
+export function setHum(level, heavy) {
+  if (!ctx) return;
+  const h = LOOPS.hum; if (!h) return;
+  const t = ctx.currentTime, target = level > 0 ? Math.min(0.32, 0.18 + level * 0.07) : 0;
+  if (Math.abs(target - humLevel) > 0.005) { h.g.gain.setTargetAtTime(target, t, target > humLevel ? 0.06 : 0.12); humLevel = target; }
+  h.s.playbackRate.setTargetAtTime(1 - heavy * 0.22, t, 0.2);
+}
+export function audioReady() { return loadState === 2; }
+
+// ---------- the sound test board: list slots, play a set, choose it
+export function sfxSlots() { return Object.keys(SFX.slots).map(k => ({ k, info: SFX_INFO[k] || '', sets: Object.keys(SFX.slots[k]), pick: PICK[k] && SFX.slots[k][PICK[k]] ? PICK[k] : 'A' })); }
+// play the next variant of a set (each tap steps through them) and make it the slot's pick
+export function auditionSlot(k, set) {
+  initAudio();
+  const sets = SFX.slots[k]; if (!sets) return;
+  set = set && sets[set] ? set : (PICK[k] && sets[PICK[k]] ? PICK[k] : 'A');
+  PICK[k] = set; try { localStorage.setItem('outliers.sfx', JSON.stringify(PICK)); } catch (e) { /* private mode */ }
+  const n = sets[set].length, key = k + set;
+  AUD[key] = ((AUD[key] ?? -1) + 1) % n;
+  play(k, { set, force: true, bus: 'ui', idx: AUD[key] });
+  return { i: AUD[key] + 1, n };
+}
+const AUD = {};
+export function sfxPickCode() { return Object.keys(PICK).filter(k => PICK[k] !== 'A').map(k => k + ':' + PICK[k]).join(' ') || 'all A'; }
+
+export const sfx = {
+  lift(mass, p) { const heavy = Math.min(1, mass / 300); play('lift', { at: p, gain: 0.75 + heavy * 0.3, rate: 1.05 - heavy * 0.25 }); },
+  throw(power, p) { play('throw', { at: p, gain: 0.55 + power * 0.45, rate: 0.92 + power * 0.18 }); },
+  impact(intensity, metal, p) {
+    const k = Math.min(1, intensity);
+    if (k < 0.14) { play('tap', { at: p, gain: 0.5 + k * 3 }); return; }
+    const v = play(metal ? 'hitMetal' : 'hit', { at: p, gain: 0.35 + k * 0.65, rate: 1.12 - k * 0.24 });
+    if (v && k > 0.55) play('thud', { at: p, gain: (k - 0.45) * 1.6, rate: 1.05 - k * 0.15 });
+  },
+  explosion(p) { play('boom', { at: p }); play('debris', { at: p, delay: 0.09 }); duck(0.55, 0.8); },
+  bolt(p) { play('shot', { at: p }); },
+  boltHero(p) { play('shotHero', { at: p }); },
+  block(p) { play('block', { at: p }); },
+  hurt() { play('hurt'); play('glitch', { gain: 0.45, rate: 1.1 }); },
+  crunch(p) { play('hit', { at: p, gain: 0.5 }); },
+  shatter(p) { play('glass', { at: p, gain: 0.6 }); },
+  glass(big = 1, p) { if (big >= 1) play('glassBig', { at: p }); else play('glass', { at: p }); },
+  crack(p) { play('crack', { at: p }); },
+  surgeCharge() { play('charge'); },
+  surge() { play('surge'); play('glitch', { delay: 0.05, gain: 0.7 }); play('boom', { gain: 0.45, rate: 0.8, rv: 0.1 }); duck(0.6, 0.9); },
+  inhale() { play('freeze'); duck(0.4, 1.2); },
+  tag(n) { play('tag', { rate: Math.pow(2, ((n * 2) % 12) / 12), force: true }); },
+  vortex() { play('hang'); },
+  release() { play('release'); play('boom', { gain: 0.8, rate: 0.85, delay: 0.02 }); play('glitch', { gain: 0.6, delay: 0.04 }); duck(0.7, 1.4); },
+  gate(p) { play('gate', { at: p }); },
+  radio() { play('radio'); },
+  rem() { play('rem'); },
+  levelUp() { play('levelup'); },
+  stamp(p) { play('stamp', { at: p }); },
+  ink() { play('ink'); },
+  beep(hi, p) { play('beep', { at: p, rate: hi ? 1.26 : 1, force: true }); },
+  toss(p) { play('tap', { at: p }); },
+  spawn(p) { play('spawn', { at: p }); },
+  down(p) { play('bodyfall', { at: p }); },
+  countOut(p) { play('countout', { at: p }); play('stamp', { at: p, gain: 0.35, delay: 0.05 }); },
+  slam(p) { play('slam', { at: p }); duck(0.3, 0.5); },
+  windup(p) { play('windup', { at: p }); },
+  splash(p) { play('splash', { at: p }); },
+  ui() { play('ui'); },
+  win() { play('win'); },
+  catch(p) { play('catch', { at: p }); },
+  write(p) { play('write', { at: p }); play('glitch', { at: p, gain: 0.4, delay: 0.03 }); },
+  tear(p) { play('tear', { at: p }); duck(0.3, 0.5); },
+  evict() { play('evict'); play('glitch', { gain: 0.8 }); duck(0.6, 1.5); },
+};
+export function audioStats() { return { state: ctx ? ctx.state : 'none', load: loadState, bufs: BUF.size, of: Object.keys(SFX.files).length, loops: Object.keys(LOOPS), voices: allVoices.length, freeze: freezeK }; }
