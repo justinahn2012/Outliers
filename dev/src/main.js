@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { G, GRP, ALL, NO_HERO, TUNE, clamp, lerp, rand, damp } from './state.js';
-import { initAudio, sfx, setHum, setMasterMuted, setListener, setFreeze, setAmbience, sfxSlots, auditionSlot, sfxPickCode, audioStats } from './audio.js';
+import { initAudio, sfx, setHum, setMasterMuted, setListener, setFreeze, setAmbience, sfxSlots, auditionSlot, sfxPickCode, audioStats, setMusic, musicReset, setTheme, musicSting, setMusicOn, musicOn, musicPreview, musicStats } from './audio.js';
 import { FX } from './fx.js';
 import { Tether } from './fx.js';
 import { buildLevel, buildEnvironment, Wet } from './level.js';
@@ -2092,7 +2092,7 @@ function startNextStep() {
 function zoneCleared() {
   const i = G.zone; G.zState = 'clear'; G.mission = null;
   banner(i < OPENABLE ? 'CORDON LAPSED' : 'SWEEP TERMINATED', ZD(i).next, 2.0);
-  sayList(ZD(i).clear, true);
+  sayList(ZD(i).clear, true); musicSting('clear');
   hero.hp = Math.min(hero.maxHp, hero.hp + 35);
   gainXP(80);
   for (const st of ZD(i).steps) if (st.seal != null && level.gates[st.seal] && !level.gates[st.seal].open) openGate(st.seal);   // the lockdown lapses with the zone
@@ -2566,7 +2566,7 @@ function heroDown() {
 }
 function showEnd(won) {
   G.mode = won ? 'win' : G.mode;
-  if (won) sfx.win();
+  if (won) { sfx.win(); setTheme(true); } else musicSting('counted');
   $('endtitle').textContent = won ? `CHAPTER ${CHAPTER.num} COMPLETE` : 'COUNTED';
   $('endquote').textContent = won ? '"It is now."' : '"Not like this. Not again."';
   $('endnext').textContent = won ? 'NEXT · CHAPTER 2: THE DEPOSITORY · IN DEVELOPMENT' : `RESTART AT ${ZONES[PROG.checkpoint].name}`;
@@ -2579,6 +2579,7 @@ function showEnd(won) {
 }
 
 function resetGame() {
+  musicReset();
   if (G.drift) { if (G.mode === 'dead') G.drift.retry(); else G.driftFresh = true; }
   for (const e of [...G.enemies]) removeEnemy(e);
   for (const g of [...G.grenades]) removeGrenade(g);
@@ -2757,6 +2758,10 @@ $('mutebtn').addEventListener('click', (e) => { muted = !muted; setMasterMuted(m
 // SOUND TEST: every sound slot with its candidate sets; tapping one plays the next take and makes it the pick
 function renderSoundTest() {
   const list = $('sndlist'); list.innerHTML = '';
+  const mrow = document.createElement('div'); mrow.className = 'sndrow';
+  mrow.innerHTML = `<div><b>MUSIC<i></i></b><span>street · alert · fight · boss · theme (14 s each)</span></div><div class="sndsets">${['ST', 'AL', 'FI', 'BO', 'TH'].map((k, i) => `<button data-k="${i}">${k}</button>`).join('')}</div>`;
+  for (const b of mrow.querySelectorAll('button')) b.addEventListener('click', () => { musicPreview(+b.dataset.k); for (const o of mrow.querySelectorAll('button')) o.classList.toggle('on', o === b); });
+  list.appendChild(mrow);
   for (const r of sfxSlots()) {
     const row = document.createElement('div'); row.className = 'sndrow';
     row.innerHTML = `<div><b>${r.k.toUpperCase()}<i></i></b><span>${r.info}</span></div><div class="sndsets">${r.sets.map(k => `<button data-set="${k}" class="${k === r.pick ? 'on' : ''}">${k}</button>`).join('')}</div>`;
@@ -2770,6 +2775,8 @@ function renderSoundTest() {
   }
   $('sndcode').textContent = 'PICKS: ' + sfxPickCode();
 }
+$('musbtn').textContent = musicOn() ? 'MUSIC: ON' : 'MUSIC: OFF';
+$('musbtn').addEventListener('click', (e) => { initAudio(); setMusicOn(!musicOn()); e.target.textContent = musicOn() ? 'MUSIC: ON' : 'MUSIC: OFF'; });
 $('sndbtn').addEventListener('click', () => { initAudio(); sfx.ui(); renderSoundTest(); $('sndtest').classList.remove('hidden'); });
 $('sndclose').addEventListener('click', () => { sfx.ui(); $('sndtest').classList.add('hidden'); });
 $('againbtn').addEventListener('click', () => { sfx.ui(); $('end').classList.add('hidden'); resetGame(); beginRun(); });
@@ -2789,11 +2796,11 @@ function openArm() {
   armWasPaused = G.paused;
   if (G.mode === 'play' || G.mode === 'intro') G.paused = true;
   $('pause').classList.add('hidden');
-  renderArm(); $('arm').classList.remove('hidden'); sfx.ui();
+  renderArm(); $('arm').classList.remove('hidden'); sfx.ui(); setTheme(true);
   const mo = $('armmoth'); if (mo) { mo.textContent = G.armSeen ? '' : CHAPTER.armFirst; if (!G.armSeen) sfx.ink(); G.armSeen = true; }
 }
 function closeArm() {
-  $('arm').classList.add('hidden');
+  $('arm').classList.add('hidden'); if (G.mode !== 'win') setTheme(false);
   if (armWasPaused) $('pause').classList.remove('hidden'); else G.paused = false;
   sfx.ui();
 }
@@ -2864,7 +2871,29 @@ function reportError(err) {
   if (errShown < 3) { errShown++; G.lastErr = String(err && err.message || err).slice(0, 70); }
 }
 const safe = (fn, ...a) => { try { fn(...a); } catch (err) { reportError(err); } };
+// the score follows the street: calm, alert (officers about, lockdown, the chase), fight (close, hurt,
+// or several near), boss (Auditor or Lamplighter in range); a fight holds for a few seconds after it ends
+let musT = 0, musHot = 0;
+function updateMusic(rdt) {
+  musT -= rdt; if (musT > 0) return; musT = 0.25;
+  if (G.mode === 'dead' || G.mode === 'win') return;
+  if (G.mode !== 'play') { musHot = 0; setMusic(0); return; }
+  const hp = hero.body.position; let score = 0, near = 99, boss = false;
+  for (const e of G.enemies) {
+    if (!e.alive || e.dead || e.type === 'informant') continue;
+    const d = Math.hypot(e.body.position.x - hp.x, e.body.position.z - hp.z);
+    if ((e.type === 'auditor' || e.type === 'lamplighter') && d < 42) boss = true;
+    score += d < 14 ? 1 : d < 30 ? (30 - d) / 16 : 0; near = Math.min(near, d);
+  }
+  const k = G.mission && G.mission.kind;
+  const hurt = G.t - (hero.lastHurt ?? -99) < 4;
+  let lv = score >= 1.6 || near < 9 || hurt ? 2 : (score > 0.25 || k === 'lockdown' || k === 'chase') ? 1 : 0;
+  if (lv >= 2) musHot = 7; else if (musHot > 0) { musHot -= 0.25; if (musHot > 0) lv = 2; }
+  if (boss && lv >= 1) lv = 3;
+  setMusic(lv);
+}
 function stepGame(dt, rdt) {
+  safe(updateMusic, rdt);
   if (dt > 0) {
     safe(updateHero, dt);
     safe(updateHolds, dt);
@@ -2943,6 +2972,7 @@ boot();
 window.__G = G; // debug hook
 window.__dbg = {
   audio() { initAudio(); return audioStats(); },
+  music() { return musicStats(); },
   sfx(n, ...a) { initAudio(); sfx[n](...a); return audioStats(); },
   snap: () => { camState.init = false; },
   rstats: () => G.rinfo,

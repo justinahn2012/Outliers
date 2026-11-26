@@ -4,6 +4,7 @@
 // Each slot can hold up to three candidate sets (A/B/C); the pause menu's SOUND TEST lets the player
 // audition and pick them (saved to localStorage 'outliers.sfx').
 import { SFX } from './sfx_manifest.js';
+import { MUSIC } from './music_manifest.js';
 
 let ctx = null, master = null, sfxBus = null, powBus = null, uiBus = null, ambBus = null;
 let ambLP = null, sfxLP = null, rvIn = null, rvOut = null;
@@ -92,6 +93,8 @@ export function initAudio() {
   uiBus = ctx.createGain(); uiBus.connect(master);
   ambLP = ctx.createBiquadFilter(); ambLP.type = 'lowpass'; ambLP.frequency.value = 18000; ambLP.Q.value = 0.4;
   ambBus = ctx.createGain(); ambBus.gain.value = 1; ambBus.connect(ambLP); ambLP.connect(master);
+  musLP = ctx.createBiquadFilter(); musLP.type = 'lowpass'; musLP.frequency.value = 20000; musLP.Q.value = 0.6;
+  musBus = ctx.createGain(); musBus.gain.value = musOn ? MUS_GAIN : 0; musBus.connect(musLP); musLP.connect(master);
   // a wet street: short dark stereo reverb on a send
   try {
     const cv = ctx.createConvolver(); cv.buffer = makeIR(1.7, 2.6); rvIn = ctx.createGain(); rvOut = ctx.createGain(); rvOut.gain.value = 0.55;
@@ -149,6 +152,7 @@ async function loadSfx() {
   const worker = async () => { while (next < names.length) await one(names[next++]); };
   await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
   loadState = ok ? 2 : -1;
+  loadMusic();
 }
 
 // ---------- ambience beds (native loops over the exact encoded length, pre-crossfaded at build)
@@ -245,6 +249,9 @@ export function setFreeze(k) {
   sfxLP.frequency.setTargetAtTime(20000 * Math.pow(0.03, k), t, 0.05);
   ambLP.frequency.setTargetAtTime(18000 * Math.pow(0.025, k), t, 0.05);
   for (const n of ['rain', 'city', 'water']) if (LOOPS[n]) LOOPS[n].s.playbackRate.setTargetAtTime(1 - 0.55 * k, t, 0.08);
+  // the score hangs too: tape-slow and dull, all stems at the same rate so they stay on the grid
+  musLP.frequency.setTargetAtTime(20000 * Math.pow(0.04, k), t, 0.06);
+  for (const n of LAYER) if (MS[n]) MS[n].s.playbackRate.setTargetAtTime(1 - 0.3 * k, t, 0.12);
 }
 let humLevel = 0;
 export function setHum(level, heavy) {
@@ -318,3 +325,109 @@ export const sfx = {
   evict() { play('evict'); play('glitch', { gain: 0.8 }); duck(0.6, 1.5); },
 };
 export function audioStats() { return { state: ctx ? ctx.state : 'none', load: loadState, bufs: BUF.size, of: Object.keys(SFX.files).length, loops: Object.keys(LOOPS), voices: allVoices.length, freeze: freezeK }; }
+
+// ---------- music: original score (dev/music/compose.py). Four loop stems on one grid (bed 16 bars,
+// drive / fight / boss 8 bars) start together and are layered by gain, so they never drift apart.
+// A theme for the quiet screens (win, the arm) and two stingers (area cleared, COUNTED).
+let musBus = null, musLP = null, mState = 0, mLevel = -1, themeOn = false, preview = null;
+let musOn = (() => { try { return localStorage.getItem('outliers.music') !== 'off'; } catch (e) { return true; } })();
+const MUS_GAIN = 0.72;
+const MBUF = {}, MS = {}, MT = {};
+const LAYER = ['bed', 'drive', 'fight', 'boss'];
+// stem gains per level: 0 street (calm), 1 alert, 2 fight, 3 boss
+const LEVELS = [
+  { bed: 1.7, drive: 0, fight: 0, boss: 0 },
+  { bed: 1.35, drive: 1.0, fight: 0, boss: 0 },
+  { bed: 1.0, drive: 1.0, fight: 1.0, boss: 0 },
+  { bed: 0.9, drive: 1.0, fight: 1.0, boss: 1.15 },
+];
+function findStart(b) {
+  // each file opens with a sync click; the music starts MUSIC.lead seconds after it
+  const d = b.getChannelData(0), lim = Math.min(d.length, Math.floor(b.sampleRate * 0.07));
+  let i0 = -1;
+  for (let i = 0; i < lim; i++) if (Math.abs(d[i]) > 0.2) { i0 = i; break; }
+  if (i0 < 0) return MUSIC.lead + 1000 / 44100;
+  let best = i0;
+  for (let i = i0; i < i0 + 48 && i < d.length; i++) if (Math.abs(d[i]) > Math.abs(d[best])) best = i;
+  return best / b.sampleRate + MUSIC.lead;
+}
+async function loadMusic() {
+  if (mState || !ctx) return; mState = 1;
+  try { if (!window.__AP || !Object.keys(window.__AP).some(k => k.startsWith('music/'))) await loadScript('pack5.js'); } catch (e) { /* loose files */ }
+  const AP = window.__AP || {};
+  for (const n of ['bed', 'drive', 'fight', 'boss', 'theme', 'sting_clear', 'sting_counted']) {
+    try {
+      const key = 'music/' + n + '.mp3'; let ab;
+      if (AP[key]) { ab = b64ToBuf(AP[key]); AP[key] = null; } else { const r = await fetch(key); if (!r.ok) throw 0; ab = await r.arrayBuffer(); }
+      const b = await decode(ab);
+      MBUF[n] = { b, st: findStart(b) };
+    } catch (e) { /* skip */ }
+    if (n === 'boss') startLayers();
+    if (n === 'theme' && themeOn) startTheme();
+  }
+  mState = 2;
+}
+function startLayers() {
+  if (MS.bed || !LAYER.every(n => MBUF[n])) return;
+  const t = ctx.currentTime + 0.15;
+  for (const n of LAYER) {
+    const m = MBUF[n], s = ctx.createBufferSource();
+    s.buffer = m.b; s.loop = true; s.loopStart = m.st; s.loopEnd = Math.min(m.b.duration, m.st + MUSIC.files[n].n / 44100);
+    const g = ctx.createGain(); g.gain.value = 0; s.connect(g); g.connect(musBus);
+    s.start(t, m.st); MS[n] = { s, g }; MT[n] = 0;
+  }
+  applyLevel();
+}
+function applyLevel() {
+  if (!MS.bed) return;
+  const now = ctx.currentTime, lv = LEVELS[preview != null ? preview : Math.max(0, mLevel)];
+  for (const n of LAYER) {
+    const target = themeOn && preview == null ? 0 : lv[n];
+    if (Math.abs(target - MT[n]) < 0.01) continue;
+    // layers come in fast and leave slowly, so a fight doesn't drop out the instant the last officer goes
+    MS[n].g.gain.cancelScheduledValues(now); MS[n].g.gain.setValueAtTime(MS[n].g.gain.value, now);
+    MS[n].g.gain.setTargetAtTime(target, now, target > MT[n] ? 0.35 : 2.4);
+    MT[n] = target;
+  }
+}
+// level: 0 calm street, 1 alert, 2 fight, 3 boss (main.js decides, four times a second)
+export function setMusic(level) { if (level === mLevel) return; mLevel = level; if (ctx) applyLevel(); }
+export function musicReset() { mLevel = -1; if (themeOn) setTheme(false); }
+function startTheme() {
+  const m = MBUF.theme; if (!m || MS.theme) return;
+  const s = ctx.createBufferSource(); s.buffer = m.b; s.loop = true; s.loopStart = m.st; s.loopEnd = Math.min(m.b.duration, m.st + MUSIC.files.theme.n / 44100);
+  const g = ctx.createGain(); g.gain.value = 0; s.connect(g); g.connect(musBus);
+  s.start(ctx.currentTime + 0.05, m.st); g.gain.setTargetAtTime(0.62, ctx.currentTime + 0.05, 0.6);
+  MS.theme = { s, g };
+}
+// the theme plays over the win screen and the arm; the run's stems wait underneath at zero
+export function setTheme(on) {
+  if (!ctx || on === themeOn) return; themeOn = on;
+  if (on) startTheme();
+  else if (MS.theme) { const th = MS.theme; delete MS.theme; th.g.gain.setTargetAtTime(0, ctx.currentTime, 0.5); try { th.s.stop(ctx.currentTime + 3); } catch (e) { /* done */ } }
+  applyLevel();
+}
+export function musicSting(kind) {
+  const m = MBUF['sting_' + kind]; if (!ctx || !m) return;
+  const s = ctx.createBufferSource(); s.buffer = m.b;
+  const g = ctx.createGain(); g.gain.value = kind === 'counted' ? 0.8 : 0.6; s.connect(g); g.connect(musBus);
+  s.start(ctx.currentTime + 0.02, m.st);
+  const now = ctx.currentTime;
+  if (kind === 'counted') { for (const n of LAYER) if (MS[n]) { MS[n].g.gain.cancelScheduledValues(now); MS[n].g.gain.setTargetAtTime(0, now, 0.15); MT[n] = 0; } mLevel = -1; }
+  else for (const n of LAYER) if (MS[n] && MT[n] > 0) { const g2 = MS[n].g.gain; g2.cancelScheduledValues(now); g2.setValueAtTime(g2.value, now); g2.linearRampToValueAtTime(MT[n] * 0.35, now + 0.08); g2.setTargetAtTime(MT[n], now + 2.6, 0.8); }
+}
+export function setMusicOn(on) {
+  musOn = on; try { localStorage.setItem('outliers.music', on ? 'on' : 'off'); } catch (e) { /* private */ }
+  if (musBus) musBus.gain.setTargetAtTime(on ? MUS_GAIN : 0, ctx.currentTime, 0.2);
+}
+export function musicOn() { return musOn; }
+// SOUND TEST: hear a level (0-3) or the theme (4) for 14 s
+let previewT = 0;
+export function musicPreview(k) {
+  initAudio(); clearTimeout(previewT);
+  if (k === 4) { setTheme(true); previewT = setTimeout(() => setTheme(false), 14000); return; }
+  if (themeOn) setTheme(false);
+  preview = k; applyLevel();
+  previewT = setTimeout(() => { preview = null; applyLevel(); }, 14000);
+}
+export function musicStats() { return { state: mState, files: Object.keys(MBUF), playing: Object.keys(MS), level: mLevel, theme: themeOn, gains: Object.fromEntries(Object.keys(MS).map(n => [n, +MS[n].g.gain.value.toFixed(3)])), st: Object.fromEntries(Object.keys(MBUF).map(n => [n, +MBUF[n].st.toFixed(4)])) }; }

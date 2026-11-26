@@ -159,6 +159,7 @@ for name, info in credits.items():
 os.makedirs(os.path.join(DEV, '..', 'docs', 'audio'), exist_ok=True)
 with open(os.path.join(DEV, '..', 'docs', 'audio', 'CREDITS.md'), 'w') as f:
     f.write('# Sound credits\n\nEvery recording in `pack4.js` is CC0 (public domain dedication): no attribution is required, it is given anyway.\n')
+    f.write('Music credits: see MUSIC.md.\n\n')
     f.write('Clips were cut, trimmed, cleaned (high-pass), loudness-matched and re-encoded by `dev/sfx/build_sfx.py`; slot -> clip choices live in `dev/sfx/picks.py`.\n\n')
     for key in sorted(used):
         f.write(f'- {key}  \n  used in: {", ".join(sorted(used[key]))}\n')

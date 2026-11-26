@@ -243,3 +243,5 @@ Clips were cut, trimmed, cleaned (high-pass), loudness-matched and re-encoded by
   used in: block_B0, block_B1, block_B2, boom_B0, boom_B1, boom_B2, boom_B3, gate_C0, gate_C1, hitMetal_B0, hitMetal_B1, hitMetal_B2, hitMetal_B3, hitMetal_B4, shotHero_B0, shotHero_B1, shotHero_B2, shotHero_B3, shotHero_B4, shot_B0, shot_B1, shot_B2, shot_B3, shot_B4
 - OpenGameArt: Sci-fi city ambient loop (busy cyberworld) — https://opengameart.org/content/scifi-city-ambient-loop  
   used in: city
+
+Music credits: see MUSIC.md.
