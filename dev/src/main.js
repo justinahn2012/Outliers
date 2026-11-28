@@ -2184,6 +2184,13 @@ function drawMarks(c, X, Y, hp, s) {
     if (g.alongZ) { c.moveTo(X(g.at), Y(g.x0)); c.lineTo(X(g.at), Y(g.x1)); } else { c.moveTo(X(g.x0), Y(g.at)); c.lineTo(X(g.x1), Y(g.at)); }
     c.stroke();
   }
+  // where the step's things are (location, not directions): unread papers, standing relays, the ring to hold, the place to reach
+  c.fillStyle = 'rgba(255,232,190,0.95)';
+  for (const q of SEARCH) if (!q.done) c.fillRect(X(q.x) - 2.2 * s, Y(q.z) - 2.2 * s, 4.4 * s, 4.4 * s);
+  c.fillStyle = 'rgba(255,154,26,0.95)';
+  for (const R of RELAYS) if (R.alive && R.body) { const x = X(R.body.position.x), y = Y(R.body.position.z), r = 2.8 * s; c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath(); c.fill(); }
+  const St = G.zState === 'fight' ? STEP() : null, ring = St && (St.kind === 'hold' ? St.at : (St.kind === 'walk' || St.kind === 'flood' || St.kind === 'escort' || St.kind === 'sight') ? St.to : null);
+  if (ring) { c.strokeStyle = 'rgba(255,232,190,0.95)'; c.lineWidth = 1.6 * s; c.beginPath(); c.arc(X(ring[0]), Y(ring[1]), 4.5 * s, 0, 6.29); c.stroke(); }
   c.fillStyle = 'rgba(255,80,90,0.95)';
   for (const e of G.enemies) if (e.alive && !e.dead) { c.beginPath(); c.arc(X(e.body.position.x), Y(e.body.position.z), 1.8 * s, 0, 6.29); c.fill(); }
   // her, pointing where she faces
