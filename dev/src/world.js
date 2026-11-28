@@ -265,6 +265,20 @@ export function buildWorld(W, C) {
       if ((W.gates || []).some(g => (g.alongZ ? Math.abs(g.at - mx) < 4 && mz > g.x0 - 3 && mz < g.x1 + 3 : Math.abs(g.at - mz) < 4 && mx > g.x0 - 3 && mx < g.x1 + 3))) continue;
       floodMast(C, H, mx, mz, 11, W.lampCol ?? 0xd8f2ff, aim);
     }
+    // ...and the middle gets a grid of lamp standards (pools of light across the square, not one flat wash)
+    const col = Z.census ? 0xd8f2ff : (W.lampCol ?? 0xffbf80);
+    const nx = Math.max(1, Math.round((x1 - x0 - 12) / 16)), nz = Math.max(1, Math.round((z1 - z0 - 12) / 16));
+    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+      const hx = x0 + 6 + (i + 0.5) * (x1 - x0 - 12) / nx, hz = z0 + 6 + (k + 0.5) * (z1 - z0 - 12) / nz;
+      if ((Z.keepClear || []).some(([qx, qz, qr]) => Math.hypot(qx - hx, qz - hz) < qr + 1)) continue;
+      if ((Z.props || []).some(p => Math.hypot(p[1] - hx, p[2] - hz) < 1.2)) continue;
+      if (L.lampPosts.some(([qx, qz]) => Math.hypot(qx - hx, qz - hz) < 6)) continue;
+      const lamp = lampSrc.clone(); lamp.position.set(hx, 0, hz); lamp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); lamp.userData.static = true; scene.add(lamp); L.lampPosts.push([hx, hz]);
+      addSpot(hx, 3.45, hz, col, 32, 16, 1.5);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: new THREE.Color(2.0, 1.4, 0.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      halo.position.set(hx, 3.55, hz); halo.scale.setScalar(0.35); scene.add(halo);
+      statCyl(hx, 1.9, hz, 0.16, 3.8);
+    }
   }
   L.exit = W.exit ? new THREE.Vector3(W.exit[0], 0, W.exit[1]) : null;
   return L;

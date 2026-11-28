@@ -2975,7 +2975,8 @@ function playFinale(key) {
 $('ch_commit').addEventListener('click', () => playFinale('commit'));
 $('ch_dbz').addEventListener('click', () => playFinale('dbz'));
 $('ch_rem').addEventListener('click', () => playFinale('rem'));
-$('finagain').addEventListener('click', (ev) => { ev.stopPropagation(); sfx.ui(); resetAll(); try { localStorage.removeItem('outliers.night'); } catch (e) { /* */ } goNight(1); });
+// AGAIN is another sitting from the first night: the marks, the ink and the nights she has taken back all stay
+$('finagain').addEventListener('click', (ev) => { ev.stopPropagation(); sfx.ui(); saveProgress(); goNight(1); });
 $('finparlor').addEventListener('click', (ev) => { ev.stopPropagation(); sfx.ui(); goNight(0); });
 
 function startEnding() {
