@@ -28,17 +28,23 @@ Detailed chapter scripts live in `docs/story/CHAPTERS.md`. This file is the engi
 6. Music per act (compose.py parameters), parlor theme, present = no score; FSR-1 upscale + dynamic resolution.
 
 ## Progress log
-- [ ] engine refactor + Ch1 regression
-- [ ] world builder
-- [ ] parlor + map + flow
-- [ ] Ch2 The Depository
-- [ ] Ch3 The Tallyfield
-- [ ] Ch4 The Diagonal
-- [ ] Ch5 The Tidelines
-- [ ] Ch6 Halden Institute
-- [ ] Ch7 The Recount
-- [ ] Ch8 The Cold Room
-- [ ] Ch9 The Abacus
-- [ ] The present + endings
-- [ ] music per act, FSR/dynamic res
-- [ ] docs, full playthrough test, publish
+- [x] engine refactor + Ch1 regression (chapter registry, per-night checkpoints, generic exit, zone flags dark/cold/indoor)
+- [x] world builder (`src/world.js`) + set pieces (`src/kit2.js`, `src/kit3.js`)
+- [x] parlor + chart + flow (night 0; OVERCLOCK opens the chart; OPEN THE DOOR after night 9)
+- [x] Ch2 The Depository (waves, yard relays, register search, Rook's film hold, the Archivist)
+- [x] Ch3 The Tallyfield (Clerks, two Lamplighters, waybills, the 2052 printout, count beacons; the Auditor watches)
+- [x] Ch4 The Diagonal (Live Wall, residue search, courier chase, the Corrector, the van file)
+- [x] Ch5 The Tidelines (write the sea down, divers, the square, house 4471, outrun the flood)
+- [x] Ch6 Halden Institute (orderlies, intake file, Protocol pylons that pull her to the tick, the tape)
+- [x] Ch7 The Recount (sight cones, escort the eleven, Rook's roof)
+- [x] Ch8 The Cold Room (the Denominator, the dog written back at a cost, Deputy Anand's live cordons)
+- [x] Ch9 The Abacus (Weil + LIVE cameras, the recorder, the wipe: last Root Access, the count runs to one, the rain stops)
+- [x] The present + endings (dry dawn walk, Dash "One.", REM gives the memory back, the chair: COMMIT / DIVIDE BY ZERO / LET REM, credits)
+- [x] music per act (Act 2 a semitone down with tape wow, Act 3 a semitone up, the present silent); upscaler + dynamic resolution
+- [x] docs, playthrough tests (`play.py N` for every night, `present.py`, `wipe.py`), publish
+
+## Testing notes
+- Headless (SwiftShader) runs at ~2 fps; `/home/claude/undertow/test/play.py N` drives a night start to finish with `__dbg.finishStep()`,
+  `night.py N '[shots]'` screenshots zones, `present.py` walks night 10 and picks an ending, `wipe.py` runs the Abacus sequence.
+- Overlapping rects break zone order (`zoneAt` returns the first match): connectors must abut, never overlap, the previous area.
+- Never stand a sign, gantry or board between the camera (south) and the play: put them on side walls or the far (north) wall.

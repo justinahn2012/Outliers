@@ -2,7 +2,13 @@
 
 Touch-first telekinesis brawler. Iris Calloway, codename **Null**, came out of the Halden overclock with no record and a chip that runs ahead of the city's clock, so she can write reality like data: she lifts, swings, flicks and shields with anything on a rain-soaked street while the Census tries to count her. Story bible: [`docs/STORY.md`](docs/STORY.md) (v3, closed loop); every player question and where the game answers it: [`docs/story/LEDGER.md`](docs/story/LEDGER.md); panel reports in `docs/story/panel/`; older drafts `docs/STORY_v2.md`, `docs/STORY_v1.md`.
 
-Chapter 1 *Uncounted* (about 45–60 minutes): Harrow Street → Checkpoint Plaza → Tram Cut → Pier 9 Market → Cold Storage → Gut Lane → Rail Yard → Container Yard → Pier 9 → Ferry Pier → below Pier 9. Checkpoints per area, XP and levels, and a skill tree inked on her arm; progress saves on the device.
+The whole game: **Moth's parlor** (the hub, below Pier 9) and a chart of Cantor Sound to pick the night, then nine chapters in three acts and the present.
+- **Act 1 · Uncounted** (the city): 1 Harrow St & Pier 9 · 2 The Depository · 3 The Tallyfield
+- **Act 2 · Redacted** (+ her memory): 4 The Diagonal · 5 The Tidelines · 6 Halden Institute
+- **Act 3 · Final Count** (+ the replay): 7 The Recount · 8 The Cold Room · 9 The Abacus
+- **Now**: the dry, empty city, a walk to the Harbour Exchange, and the chair: COMMIT, DIVIDE BY ZERO, or (secret) LET REM.
+
+Chapter 1 runs about 45–60 minutes, later chapters 20–30. Checkpoints per area, XP and levels, a skill tree inked on her arm, memory fragments in every area; progress saves on the device. Chapter map and scripts: [`docs/story/CHAPTERS.md`](docs/story/CHAPTERS.md); engineering plan and log: [`docs/GAME_PLAN.md`](docs/GAME_PLAN.md).
 
 **Play:** open `index.html` (it loads `pack1.js`–`pack5.js` from the same folder; pack4 is the sound bank, pack5 the music). Deploys as-is on Cloudflare Pages / GitHub Pages from the repo root.
 

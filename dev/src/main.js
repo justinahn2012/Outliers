@@ -3494,7 +3494,8 @@ window.__dbg = {
   finishStep: () => { const S = STEP(), M = G.mission; if (!S || !M) return 'none';
     for (const q of SEARCH) { q.t = 9; } if (S.kind === 'hold') M.p = S.time; if (M.boss && !M.boss.dead) { M.boss.watched = false; damageEnemy(M.boss, 99999, null, 0, 'hit'); }
     if (S.kind === 'lockdown') M.left = 0; if (['flood', 'escort', 'sight', 'wipe'].includes(S.kind)) M.done = true; if (S.kind === 'walk') { hero.body.position.set(S.to[0], 0.9, S.to[1]); }
-    for (const R of RELAYS) if (R.alive) hitRelay(R, 9999); G.waveQueue.length = 0; return S.kind; },
+    for (const R of RELAYS) if (R.alive) hitRelay(R, 9999); for (const c of CAGES) if (!c.freed) { const d = c.door; d.pinned = false; d.body.type = CANNON.Body.DYNAMIC; d.body.mass = DEFS.cagedoor.mass; d.body.updateMassProperties(); d.body.position.x += 3; }
+    G.waveQueue.length = 0; return S.kind; },
   nextTarget: () => { const nx = G.zone + 1; if (nx < ZONES.length) { const r = ZONES[nx].rects[0]; return [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2]; } const ex = level.exit || level.mothDoor; return ex ? [ex.x, ex.z] : null; },
   killAny: () => { for (const e of [...G.enemies]) if (!e.dead) { e.watched = false; damageEnemy(e, 99999, null, 0, 'hit'); } },
   dlg: () => [DLG.cur && DLG.cur.t, ...DLG.q.map(l => l.t)].filter(Boolean),
