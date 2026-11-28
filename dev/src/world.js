@@ -20,10 +20,10 @@ const FLOOR = {
 };
 // atmosphere per kind: hemi colour, hemi, moon, fog colour, fog density, exposure, wetness, mist cards, mist opacity
 const ATMO = {
-  street: ['#3d5a66', 0.22, 0.38, '#0b1216', 0.022, 1.20, 1.0, 8, 0.07], plaza: ['#46606a', 0.26, 0.40, '#0d1418', 0.020, 1.15, 0.85, 6, 0.06],
-  yard: ['#3d5a66', 0.20, 0.40, '#0c1316', 0.022, 1.15, 0.9, 8, 0.07], hall: ['#50707a', 0.24, 0.26, '#0e1a1f', 0.026, 1.12, 0.25, 6, 0.08],
-  pier: ['#3a5866', 0.20, 0.55, '#0c1418', 0.028, 1.20, 1.0, 12, 0.10], basin: ['#2f4652', 0.20, 0.30, '#081014', 0.034, 1.25, 0.6, 12, 0.11],
-  island: ['#5a7a84', 0.30, 0.50, '#10191d', 0.024, 1.10, 0.8, 10, 0.08], room: ['#6a4a30', 0.32, 0.0, '#120c08', 0.010, 1.10, 0.0, 0, 0.0],
+  street: ['#3d5a66', 0.27, 0.42, '#0b1216', 0.022, 1.22, 1.0, 8, 0.07], plaza: ['#46606a', 0.32, 0.45, '#0d1418', 0.020, 1.18, 0.85, 6, 0.06],
+  yard: ['#3d5a66', 0.27, 0.45, '#0c1316', 0.022, 1.18, 0.9, 8, 0.07], hall: ['#50707a', 0.24, 0.26, '#0e1a1f', 0.026, 1.12, 0.25, 6, 0.08],
+  pier: ['#3a5866', 0.26, 0.58, '#0c1418', 0.028, 1.22, 1.0, 12, 0.10], basin: ['#2f4652', 0.20, 0.30, '#081014', 0.034, 1.25, 0.6, 12, 0.11],
+  island: ['#5a7a84', 0.34, 0.55, '#10191d', 0.024, 1.14, 0.8, 10, 0.08], room: ['#6a4a30', 0.32, 0.0, '#120c08', 0.010, 1.10, 0.0, 0, 0.0],
   lane: ['#34505a', 0.14, 0.28, '#0a1013', 0.032, 1.20, 1.0, 6, 0.08],
 };
 export function atmoFor(Z) { return Z.atmo || ATMO[Z.kind] || ATMO.street; }
@@ -87,6 +87,8 @@ export function buildWorld(W, C) {
   };
   // any block with walkable ground just north of it stands between the camera (south, above) and that ground: keep it low
   const camLow = (x0, x1, z0) => Rs.some(Q => Q.x0 < x1 - 0.2 && Q.x1 > x0 + 0.2 && Q.z1 <= z0 + 0.5 && Q.z1 > z0 - 18);
+  // ...and right behind a shallow passage (a connector a few metres deep) even 4.6 m hides her: keep it a parapet
+  const camWall = (x0, x1, z0) => Rs.some(Q => Q.x0 < x1 - 0.2 && Q.x1 > x0 + 0.2 && Q.z1 <= z0 + 0.5 && Q.z1 > z0 - 5 && Q.z1 - Q.z0 <= 10);
   const quays = [], hallWalls = [], lampRuns = [];
   const hallMat = (Z) => pbr(Z.wall || 'concrete_wall_008', 2, 1, Z.wallTint ? { color: new THREE.Color(Z.wallTint) } : {});
   for (const R of Rs) {
@@ -121,7 +123,7 @@ export function buildWorld(W, C) {
       const box = (dd) => side === 'W' ? [R.x0 - dd, R.x0, p, p + w] : side === 'E' ? [R.x1, R.x1 + dd, p, p + w] : side === 'N' ? [p, p + w, R.z0 - dd, R.z0] : [p, p + w, R.z1, R.z1 + dd];
       let bb = box(d); while (d > 2 && boxHitsPlay(...bb)) { d -= 1; bb = box(d); }
       if (!boxHitsPlay(...bb)) {
-        const hh = camLow(bb[0], bb[1], bb[2]) ? Math.min(h, Z.lowS ?? 4.6) : h;
+        const hh = (side === 'S' && R.z1 - R.z0 <= 10) || camWall(bb[0], bb[1], bb[2]) ? 1.2 : camLow(bb[0], bb[1], bb[2]) ? Math.min(h, Z.lowS ?? 4.6) : h;
         const face = side === 'W' ? '+x' : side === 'E' ? '-x' : side === 'N' ? '+z' : '-z';
         const o = { lit: W.empty ? 0 : Z.lit ?? 0.38, closed: W.empty || Z.closed ? [face] : undefined, skylights: side === 'S' || hh < 5 ? 2 : 0, bare: Z.bare, noStore: Z.noStore || W.empty ? [face] : (side === 'S' || w < 4) ? [face] : undefined };
         if (Z.store && side !== 'S') o.shop = { [face]: Z.store[Math.floor(rnd() * Z.store.length)] };
@@ -141,7 +143,7 @@ export function buildWorld(W, C) {
       const sideX = sx < 0 ? 'W' : 'E', sideZ = sz < 0 ? 'N' : 'S';
       if (R.o['open' + sideX] || R.o['open' + sideZ] || R.o['no' + sideX] || R.o['no' + sideZ]) continue;
       if (inRect((x0 + x1) / 2, (z0 + z1) / 2, 0.2) || boxHitsPlay(x0, x1, z0, z1)) continue;
-      block(x0, x1, z0, z1, sz > 0 || camLow(x0, x1, z0) ? 4.6 : heightFor(R.Z, 'N'), [], { bare: true, collide: true });
+      block(x0, x1, z0, z1, camWall(x0, x1, z0) || (sz > 0 && R.z1 - R.z0 <= 10) ? 1.2 : sz > 0 || camLow(x0, x1, z0) ? 4.6 : heightFor(R.Z, 'N'), [], { bare: true, collide: true });
     }
   }
   // interiors: plain tall walls, a low wall on the camera side so we can see in, columns and overhead beams
@@ -204,7 +206,7 @@ export function buildWorld(W, C) {
   const lamps = [];
   for (const { R, side, a, b } of lampRuns) {
     if (W.empty || R.Z.lamps === false) continue;
-    const step = R.Z.lampStep || 14;
+    const step = R.Z.lampStep || 11;
     for (let u = a + step / 2; u < b - 2; u += step) {
       const lx = side === 'W' ? R.x0 + 2.3 : side === 'E' ? R.x1 - 2.3 : u, lz = side === 'N' ? R.z0 + 2.3 : u;
       if (lamps.some(([qx, qz]) => Math.hypot(qx - lx, qz - lz) < 7)) continue;

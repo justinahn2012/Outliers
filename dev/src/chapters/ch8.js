@@ -40,7 +40,7 @@ const world = {
     cabinets(C, H, -15, -6, -59); cabinets(C, H, 6, 15, -59);
     // the Denominator: rows of cold amber cells under frost
     cells(C, H, -21, 21, -128, -94, 4.2, [[0, -110, 2.6], [-14, -104, 2.2], [14, -122, 2.2], [18, -98, 2.2], [0, -96, 3], [-12, -96, 2]]);
-    for (const [x, z] of [[-12, -100], [12, -100], [-12, -120], [12, -120], [0, -110]]) C.addSpot(x, 4.5, z, 0xffa040, 10, 12, 2);
+    for (const [x, z] of [[-12, -100], [12, -100], [-12, -120], [12, -120], [0, -110]]) C.addSpot(x, 5.5, z, 0xd8f2ff, 7, 14, 2);
     for (const [x, z] of [[-14, -104], [14, -122], [18, -98]]) deskLamp(C, H, x, z);
     // the deep vault: Anand's desk, ledgers, the feed
     deskLamp(C, H, 0, -164); cabinets(C, H, -17, -6, -167.2); cabinets(C, H, 6, 17, -167.2);

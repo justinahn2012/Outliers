@@ -13,9 +13,12 @@ from pedalboard import Pedalboard, Reverb, Distortion, Compressor, Limiter, High
 from scipy.signal import butter, sosfilt
 
 FS = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sfxdl/fs'
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out' if int(os.environ.get('ACT', '1')) == 1 else 'out/a' + os.environ.get('ACT')); os.makedirs(OUT, exist_ok=True)
 SR = 44100
-BPM = 120.0
+ACT = int(os.environ.get('ACT', '1'))       # the score per act: 1 the city (F minor, 120), 2 her memory (D minor, 104, the dominant
+                                            # turned minor so it never resolves), 3 the replay (G minor, 128, i-bVII-bVI-V)
+TR = {1: 0, 2: -3, 3: 2}[ACT]
+BPM = {1: 120.0, 2: 104.0, 3: 128.0}[ACT]
 SPB = 60.0 / BPM            # seconds per beat (0.5)
 BAR = 4 * SPB               # 2 s
 rng = np.random.default_rng(7781)
@@ -25,7 +28,7 @@ def N(name):                # 'F2' -> 41, 'Db3' -> 49, 'Gb2' ...
     i = 1
     while i < len(name) and name[i] in 'b#':
         base += -1 if name[i] == 'b' else 1; i += 1
-    return base + 12 * (int(name[i:]) + 1)
+    return base + 12 * (int(name[i:]) + 1) + TR
 
 # ---------------------------------------------------------------- synths (Faust)
 HEAD = '''import("stdfaust.lib");
@@ -199,7 +202,14 @@ def chords(bars):
             if b >= bars: break
             out.append((b, ln, v, r, ar)); b += ln
     return out
-ROOT2 = {'F': 'F2', 'Db': 'Db2', 'Bb': 'Bb1', 'C': 'C2'}
+if ACT == 2:   # Fm9 | Dbmaj7 | Bbm9 | Cm7 (no leading tone: the memory never resolves)
+    PROG = PROG[:3] + [(2, ['G3', 'C4', 'Eb4', 'Bb4'], 'C', ['C3', 'G3', 'C4', 'Eb4', 'G4', 'Bb4'])]
+if ACT == 3:   # Fm | Eb | Db | C7: the long fall, then the turn
+    PROG = [(2, ['F3', 'Ab3', 'C4', 'F4', 'Ab4'], 'F', ['F3', 'Ab3', 'C4', 'F4', 'Ab4', 'C5']),
+            (2, ['Eb3', 'G3', 'Bb3', 'Eb4', 'G4'], 'Eb', ['Eb3', 'G3', 'Bb3', 'Eb4', 'G4', 'Bb4']),
+            (2, ['Db3', 'F3', 'Ab3', 'C4', 'F4'], 'Db', ['Db3', 'F3', 'Ab3', 'C4', 'F4', 'Ab4']),
+            (2, ['G3', 'C4', 'E4', 'Bb4'], 'C', ['C3', 'G3', 'C4', 'E4', 'G4', 'Bb4'])]
+ROOT2 = {'F': 'F2', 'Db': 'Db2', 'Bb': 'Bb1', 'C': 'C2', 'Eb': 'Eb2'}
 
 # ---------------------------------------------------------------- the stems
 def stem(name, bars, build):
@@ -243,7 +253,7 @@ def bed(sec, bars):
         notes = []
         for b, ln, v, r, ar in chords(bars):
             seq = ar + ar[-2:0:-1]
-            if b < 8:   # first half: a sparse eighth-note figure; second half: the full sixteenth arp
+            if b < 8 or ACT == 2:   # first half: a sparse eighth-note figure; second half: the full sixteenth arp (Act 2 stays sparse)
                 for s in range(ln * 8):
                     notes.append((N(seq[s % len(seq)]), 56 + 14 * (s % 2 == 0), o + b * 4 + s * 0.5, 0.35))
                 continue
@@ -342,8 +352,24 @@ MELODY = [  # (bar, beat, note, beats)
     (4, 0, 'Db5', 1.5), (4, 1.5, 'C5', 0.5), (4, 2, 'Bb4', 1), (4, 3, 'Ab4', 1), (5, 0, 'F4', 1.5), (5, 1.5, 'Bb4', 2.5),
     (6, 0, 'C5', 1.5), (6, 1.5, 'Bb4', 0.5), (6, 2, 'Ab4', 1), (6, 3, 'G4', 1), (7, 0, 'E4', 3), (7, 3, 'G4', 1),
 ]
+MELODY2 = [  # Act 2: a sigh, more space, it lands on the open fifth and doesn't come home
+    (0, 0, 'Ab4', 2), (0, 2, 'G4', 1), (0, 3, 'F4', 1), (1, 0, 'C4', 4),
+    (2, 0, 'F4', 1.5), (2, 1.5, 'Eb4', 0.5), (2, 2, 'Db4', 2), (3, 0, 'C4', 3), (3, 3, 'Db4', 1),
+    (4, 0, 'F4', 2), (4, 2, 'Ab4', 1), (4, 3, 'Bb4', 1), (5, 0, 'C5', 3), (5, 3, 'Bb4', 1),
+    (6, 0, 'G4', 1.5), (6, 1.5, 'F4', 0.5), (6, 2, 'Eb4', 1), (6, 3, 'D4', 1), (7, 0, 'C4', 4),
+]
+MELODY3 = [  # Act 3: urgent, arpeggiated, climbing to the top of the C7
+    (0, 0, 'F4', 0.5), (0, 0.5, 'C5', 0.5), (0, 1, 'Ab4', 0.5), (0, 1.5, 'C5', 0.5), (0, 2, 'Eb5', 1), (0, 3, 'Db5', 1),
+    (1, 0, 'C5', 1.5), (1, 1.5, 'Ab4', 0.5), (1, 2, 'G4', 2),
+    (2, 0, 'G4', 0.5), (2, 0.5, 'Eb5', 0.5), (2, 1, 'Bb4', 0.5), (2, 1.5, 'Eb5', 0.5), (2, 2, 'G5', 1), (2, 3, 'F5', 1),
+    (3, 0, 'Eb5', 1.5), (3, 1.5, 'D5', 0.5), (3, 2, 'Bb4', 2),
+    (4, 0, 'Ab4', 0.5), (4, 0.5, 'F5', 0.5), (4, 1, 'Db5', 0.5), (4, 1.5, 'F5', 0.5), (4, 2, 'Ab5', 1), (4, 3, 'F5', 1),
+    (5, 0, 'Eb5', 1.5), (5, 1.5, 'Db5', 0.5), (5, 2, 'C5', 2),
+    (6, 0, 'C5', 1), (6, 1, 'E5', 1), (6, 2, 'G5', 1), (6, 3, 'Bb5', 1), (7, 0, 'C6', 2), (7, 2, 'G5', 1), (7, 3, 'E5', 1),
+]
+MEL = {1: MELODY, 2: MELODY2, 3: MELODY3}[ACT]
 def boss(sec, bars):
-    def mel(o): return [(N(n), 112, o + b * 4 + bt, ln - 0.08) for b, bt, n, ln in MELODY] + [(N(n) - 12, 90, o + b * 4 + bt, ln - 0.08) for b, bt, n, ln in MELODY]
+    def mel(o): return [(N(n), 112, o + b * 4 + bt, ln - 0.08) for b, bt, n, ln in MEL] + [(N(n) - 12, 90, o + b * 4 + bt, ln - 0.08) for b, bt, n, ln in MEL]
     ld = fx(synth('lead', rep(mel, sec, bars), sec, 4), HighShelfFilter(cutoff_frequency_hz=2500, gain_db=6))
     ld = to_rms(ld, -20)
     return ld + pingpong(ld, 0.75, 0.38) * 0.5 + reverb(ld, 0.88, 0.5) * 0.3
@@ -429,6 +455,8 @@ if __name__ == '__main__':
     for k, s in stems.items():
         s = s * g; save(k, s); report[k] = dict(sec=round(s.shape[1] / SR, 3), n=s.shape[1], peak=round(float(20 * np.log10(np.abs(s).max())), 1), rms=round(float(20 * np.log10(rms(s))), 1))
     save('full_mix_preview', full)
+    if ACT != 1:
+        json.dump(report, open(os.path.join(OUT, 'report.json'), 'w'), indent=1); print(json.dumps(report)); sys.exit(0)
     th = stem('theme', 16, theme); th *= 10 ** (-1 / 20) / np.abs(th).max(); save('theme', th)
     report['theme'] = dict(sec=round(th.shape[1] / SR, 3), n=th.shape[1], rms=round(float(20 * np.log10(rms(th))), 1))
     for k, f in (('clear', sting_clear), ('counted', sting_counted)):

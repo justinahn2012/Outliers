@@ -36,10 +36,10 @@ const world = {
     const coffee = H.mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.22, 14), new THREE.MeshStandardMaterial({ color: 0x2a2624, roughness: 0.4, metalness: 0.6 }), 3.6, 0.62, 3.6);
     H.mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), dark, 3.6, 0.25, 3.6); H.stat(3.6, 0.3, 3.6, 0.36, 0.3, 0.36);
     // oil lamps: the warm, flickering light of a room the city can't see
-    const lampAt = [[2.6, 1.15, -1.75], [-4.6, 2.2, -4.7], [4.9, 2.2, 2.0], [-1.2, 3.3, 0.6]];
+    const lampAt = [[2.6, 1.15, -1.75], [-4.3, 2.0, -4.0], [4.3, 2.0, 2.0], [-1.2, 3.3, 0.6]];
     for (const [x, y, z] of lampAt) {
       const chim = H.mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.22, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: new THREE.Color(0.28, 0.16, 0.07), transparent: true, opacity: 0.7, side: THREE.DoubleSide }), x, y, z, 0, false);
-      addSpot(x, y + 0.1, z, 0xffa860, 3.2, 6.5, 2, 0.25);
+      addSpot(x, y + 0.1, z, 0xffa860, 2.2, 6.5, 2, 0.25);
     }
     // fill: the plaster holds the lamplight (no visible source)
     addSpot(0.6, 3.6, -3.4, 0xffb070, 7, 9, 2); addSpot(-4.2, 3.2, 1.6, 0xffa060, 4, 8, 2); addSpot(4.2, 3.2, 2.2, 0xffa060, 4, 8, 2);

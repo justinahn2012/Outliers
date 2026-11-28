@@ -58,3 +58,4 @@ export function goNight(k) { try { localStorage.setItem('outliers.night', String
 
 // every memory fragment in the replays (for LET REM: does REM end the game holding more of her than she does?)
 export function fragTotalAll() { let n = 0; for (let k = 1; k <= 9; k++) if (NIGHTS[k]) n += NIGHTS[k].zones.reduce((a, Z) => a + (Z.frags ? Z.frags.length : 0), 0); return n; }
+export function fragCount(n) { const C = NIGHTS[n]; return C ? C.zones.reduce((a, Z) => a + (Z.frags ? Z.frags.length : 0), 0) : 0; }

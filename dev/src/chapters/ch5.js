@@ -41,7 +41,7 @@ const world = {
     // the square: houses standing in the mud, the lamps still lit (lights under the water)
     const fronts = [[-18, -109.6, 0, 4462], [-8, -109.6, 0, 4468], [10, -109.6, 0, 4473], [18, -109.6, 0, 4475], [-23.6, -92, Math.PI / 2, 4450], [-23.6, -82, Math.PI / 2, 4452], [23.6, -96, -Math.PI / 2, 4480], [23.6, -84, -Math.PI / 2, 4482]];
     for (const [x, z, ry, n] of fronts) tideHouse(C, H, x, z, ry, n, n % 3 !== 0);
-    for (const [x, z] of [[-14, -78], [14, -78], [-20, -96], [20, -90], [-6, -104], [8, -104], [0, -90]]) gasLamp(C, H, x, z);
+    for (const [x, z] of [[-14, -78], [14, -78], [-20, -96], [20, -90], [-6, -104], [8, -104], [4, -94]]) gasLamp(C, H, x, z);
     for (let z = -20; z > -72; z -= 13) gasLamp(C, H, (z % 26 === 0 ? -3.4 : 3.4), z);
     for (let z = -134; z > -200; z -= 16) gasLamp(C, H, (z % 32 === 0 ? -3.2 : 3.2), z);
     plaque(C, H, 'TIDELINES · EBB ROW', 0, 4.6, -109.3, 0, 4, 0.8);

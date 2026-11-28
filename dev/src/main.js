@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { G, GRP, ALL, NO_HERO, TUNE, clamp, lerp, rand, damp } from './state.js';
-import { initAudio, sfx, setHum, setMasterMuted, setListener, setFreeze, setAmbience, sfxSlots, auditionSlot, sfxPickCode, audioStats, setMusic, musicReset, setTheme, musicSting, setMusicOn, musicOn, musicPreview, musicStats, setSilence, setMusicAct } from './audio.js';
+import { initAudio, sfx, setHum, setMasterMuted, setListener, setFreeze, setAmbience, sfxSlots, auditionSlot, sfxPickCode, audioStats, setMusic, musicReset, setTheme, musicSting, setMusicOn, musicOn, musicPreview, musicStats, setSilence, setMusicAct, setMusicActScore } from './audio.js';
 import { FX } from './fx.js';
 import { Tether } from './fx.js';
 import { buildLevel, buildEnvironment, Wet, makeGate } from './level.js';
@@ -27,10 +27,11 @@ import { initInput, moveVector, input } from './input.js';
 import { loadAssets, A, makeCharacter, addRim } from './assets.js';
 import { Powers, Shock, Front, sharedHaloTexture as sharedHalo } from './powers.js';
 import { ZONES, GATES, zoneAt, rectOf } from './level.js';
-import { CHAPTER, NIGHT, goNight, NIGHT_LIST, nightOpen, ENDINGS, fragTotalAll } from './chapters/index.js';
+import { CHAPTER, NIGHT, goNight, NIGHT_LIST, nightOpen, ENDINGS, fragTotalAll, fragCount as fragsIn } from './chapters/index.js';
 import { waterSheet } from './kit3.js';
 const C1 = CHAPTER.num === 1;
 PROG.night = NIGHT;
+setMusicActScore(CHAPTER.act || 1);
 // the lift tutorial is for the first night only; anyone who has finished a night already knows how to throw a bin
 if (!C1 || (PROG.nights && PROG.nights[1] && PROG.nights[1].done)) Object.assign(G.tutorial, { moved: true, grabbed: true, thrown: true, hit: true });
 if (CHAPTER.final) document.body.classList.add('present');
@@ -3281,6 +3282,8 @@ function openChart() {
 function chartInfo() {
   const N = NIGHT_LIST.find(q => q.n === chartSel), open = nightOpen(chartSel, PROG.nights), done = PROG.nights[chartSel] && PROG.nights[chartSel].done;
   $('chartinfo').innerHTML = `<b>CHAPTER ${N.n} · ${N.title}</b>${open ? N.line + (done ? ' <span style="color:#b79a72">(again)</span>' : '') : (chartSel === 9 ? 'Not yet. Take back the rest of the Recount first.' : 'Not yet. Bring back the night before it.')}`;
+  const fn = fragsIn(chartSel), fg = (PROG.frags || []).filter(id => id.startsWith(`c${chartSel}z`)).length;
+  if (open && fn) $('chartinfo').innerHTML += `<br><span style="color:#8a7a62;font-size:12px;letter-spacing:1px">MEMORIES TAKEN BACK ${fg} / ${fn}</span>`;
   $('chartgo').disabled = !open; $('chartgo').style.opacity = open ? 1 : 0.4;
 }
 function drawChart() {

@@ -365,16 +365,21 @@ function findStart(b) {
   for (let i = i0; i < i0 + 48 && i < d.length; i++) if (Math.abs(d[i]) > Math.abs(d[best])) best = i;
   return best / b.sampleRate + MUSIC.lead;
 }
+// Acts 2 and 3 have their own stems (pack6 / pack7); the theme and the stings always come from pack5
+let musicAct = 1;
+export function setMusicActScore(a) { musicAct = a; }
 async function loadMusic() {
   if (mState || !ctx) return; mState = 1;
-  try { if (!window.__AP || !Object.keys(window.__AP).some(k => k.startsWith('music/'))) await loadScript('pack5.js'); } catch (e) { /* loose files */ }
+  const own = musicAct >= 2 && musicAct <= 3 && MUSIC.acts && MUSIC.acts[musicAct];
+  if (own) { try { if (!window.__AP || !window.__AP[`music/a${musicAct}_bed.mp3`]) await loadScript(`pack${musicAct + 4}.js`); } catch (e) { /* loose files */ } }
+  try { if (!window.__AP || !Object.keys(window.__AP).some(k => /^music\/(theme|sting)/.test(k))) await loadScript('pack5.js'); } catch (e) { /* loose files */ }
   const AP = window.__AP || {};
   for (const n of ['bed', 'drive', 'fight', 'boss', 'theme', 'sting_clear', 'sting_counted']) {
     try {
-      const key = 'music/' + n + '.mp3'; let ab;
+      const layer = LAYER.includes(n), key = 'music/' + (own && layer ? `a${musicAct}_` : '') + n + '.mp3'; let ab;
       if (AP[key]) { ab = b64ToBuf(AP[key]); AP[key] = null; } else { const r = await fetch(key); if (!r.ok) throw 0; ab = await r.arrayBuffer(); }
       const b = await decode(ab);
-      MBUF[n] = { b, st: findStart(b) };
+      MBUF[n] = { b, st: findStart(b), len: (own && LAYER.includes(n) ? MUSIC.acts[musicAct][n].n : MUSIC.files[n].n) };
     } catch (e) { /* skip */ }
     if (n === 'boss') startLayers();
     if (n === 'theme' && themeOn) startTheme();
@@ -386,7 +391,8 @@ async function loadMusic() {
 let actRate = 1, actLP = 20000, actWow = 0, wowOsc = null, wowGain = null;
 const ACTS = { 1: [1, 20000, 0], 2: [0.9439, 7000, 0.006], 3: [1.0595, 20000, 0], 4: [1, 20000, 0] };
 export function setMusicAct(a) {
-  const [r, lp, w] = ACTS[a] || ACTS[1]; actRate = r; actLP = lp; actWow = w;
+  const own = MUSIC.acts && MUSIC.acts[a];
+  const [r, lp, w] = own ? [1, a === 2 ? 9000 : 20000, a === 2 ? 0.004 : 0] : (ACTS[a] || ACTS[1]); actRate = r; actLP = lp; actWow = w;
   if (!ctx) return;
   const t = ctx.currentTime;
   if (!wowOsc) { wowOsc = ctx.createOscillator(); wowOsc.frequency.value = 0.55; wowGain = ctx.createGain(); wowGain.gain.value = 0; wowOsc.connect(wowGain); wowOsc.start(); }
@@ -400,7 +406,7 @@ function startLayers() {
   const t = ctx.currentTime + 0.15;
   for (const n of LAYER) {
     const m = MBUF[n], s = ctx.createBufferSource();
-    s.buffer = m.b; s.loop = true; s.loopStart = m.st; s.loopEnd = Math.min(m.b.duration, m.st + MUSIC.files[n].n / 44100);
+    s.buffer = m.b; s.loop = true; s.loopStart = m.st; s.loopEnd = Math.min(m.b.duration, m.st + m.len / 44100);
     const g = ctx.createGain(); g.gain.value = 0; s.connect(g); g.connect(musBus);
     s.playbackRate.value = actRate; if (wowGain) wowGain.connect(s.playbackRate);
     s.start(t, m.st); MS[n] = { s, g }; MT[n] = 0;
