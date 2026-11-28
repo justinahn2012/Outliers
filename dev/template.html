@@ -75,7 +75,7 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
 .num.big { color:#ffe3a0; font-size:32px; text-shadow: 0 0 14px rgba(255,160,60,0.9), 0 0 2px #000; }
 .num.psi { color:#d8c8ff; text-shadow: 0 0 12px rgba(155,123,255,1), 0 0 2px #000; font-size:20px; letter-spacing:1.5px; }
 .num.hurt { color:#ff5b70; }
-.screen { position:fixed; inset:0; display:flex; align-items:center; justify-content:flex-start; flex-direction:column; overflow-y:auto; padding: calc(var(--sat) + 20px) 22px calc(var(--sab) + 20px); text-align:center; }
+.screen { z-index:40; position:fixed; inset:0; display:flex; align-items:center; justify-content:flex-start; flex-direction:column; overflow-y:auto; padding: calc(var(--sat) + 20px) 22px calc(var(--sab) + 20px); text-align:center; }
 .screen.hidden { display:none; }
 .screen > :first-child { margin-top:auto; } .screen > :last-child { margin-bottom:auto; }
 #title > :last-child { margin-bottom:0; }
@@ -140,6 +140,21 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
 .bar.xp { flex:1; height:4px; margin-top:0; } .bar.xp i { background: linear-gradient(90deg, #8a6dff, #e3d8ff); }
 .num.xp { color:#c9b8ff; font-size:15px; letter-spacing:1px; }
 /* the arm: skill tree as tattoos */
+body.parlor #minimap, body.parlor #mmcap, body.parlor #place, body.parlor #dlg { display:none !important; }
+#parlorui { position:fixed; left:0; right:0; bottom:0; padding:14px 16px calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(10,6,4,0) 0%, rgba(14,9,6,0.86) 26%, rgba(14,9,6,0.96) 100%); z-index:20; pointer-events:auto; text-align:center; }
+#parlorui.hidden { display:none; }
+.pl-head { display:flex; justify-content:space-between; align-items:baseline; font-family:'Bebas Neue', Impact; letter-spacing:2px; color:#e9d9bd; }
+.pl-head b { font-size:24px; font-weight:400; } .pl-head span { font-size:15px; color:#b79a72; }
+.pl-line { min-height:64px; margin:8px 0 12px; font-size:15px; line-height:1.4; color:#efe4cf; text-align:left; }
+.pl-line i { font-style:normal; color:#c9a676; font-weight:800; letter-spacing:1px; font-size:11px; display:block; }
+.pl-btns { display:flex; flex-direction:column; gap:8px; }
+.pl-row { display:flex; gap:8px; } .pl-row button { flex:1; }
+#chart { z-index:40; background:#0e0a07; padding:10px 10px calc(14px + env(safe-area-inset-bottom)); justify-content:flex-start; }
+.ch-head { font-family:'Bebas Neue', Impact; letter-spacing:3px; font-size:22px; color:#e9d9bd; margin:4px 0 8px; } .ch-head span { font-size:13px; color:#b79a72; letter-spacing:1.5px; }
+#chartc { width:100%; max-width:460px; aspect-ratio: 0.82; border-radius:10px; touch-action:none; }
+#chartinfo { min-height:58px; margin:8px 0; color:#efe4cf; font-size:14px; text-align:center; max-width:420px; }
+#chartinfo b { display:block; font-family:'Bebas Neue', Impact; font-size:22px; font-weight:400; letter-spacing:2px; color:#fff; }
+.ch-btns { display:flex; gap:8px; width:100%; max-width:420px; } .ch-btns button { flex:1; }
 #sndtest { background: rgba(4,4,12,0.92); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 #sndtest h1 { font-family:'Bebas Neue', Impact; font-size: clamp(40px, 12vw, 60px); letter-spacing:4px; margin:0; color:#fff; text-shadow: 0 0 26px rgba(155,123,255,0.9); }
 .sndsub { font-size:10px; letter-spacing:1.5px; font-weight:800; color:var(--dim); margin: 2px 0 10px; max-width:360px; }
@@ -224,8 +239,8 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
   <div class="series">OUTLIERS</div>
   <div class="logo">OVERCLOCK</div>
   <div class="tag">THEY CAN&rsquo;T COUNT ZERO.</div>
-  <div class="next" style="margin:8px 0 0">CHAPTER 1 · UNCOUNTED</div>
-  <div class="card">In Cantor Sound everyone wears a <b>Tally</b>, a chip that answers <i>present</i> nine times a second, and the city is whatever four million chips agree on. <b>Iris Calloway</b> was Subject Zero of the Halden overclock, a trial to force outliers into time. It went dark, and there is no record of her now. She is <b>Null</b>, and she can write the city herself.<br><span style="color:#a9a3cf">Every edit runs her hotter. Run too hot and her chip throws a memory away. She keeps backups in ink, which the Ledger can&rsquo;t touch, and a voice in her chip called <b>REM</b> keeps the rest.</span></div>
+  <div class="next" id="titlech" style="margin:8px 0 0">CHAPTER 1 · UNCOUNTED</div>
+  <div class="card" id="titlecard">In Cantor Sound everyone wears a <b>Tally</b>, a chip that answers <i>present</i> nine times a second, and the city is whatever four million chips agree on. <b>Iris Calloway</b> was Subject Zero of the Halden overclock, a trial to force outliers into time. It went dark, and there is no record of her now. She is <b>Null</b>, and she can write the city herself.<br><span style="color:#a9a3cf">Every edit runs her hotter. Run too hot and her chip throws a memory away. She keeps backups in ink, which the Ledger can&rsquo;t touch, and a voice in her chip called <b>REM</b> keeps the rest.</span></div>
   <div class="controls">
     <span>DRAG</span><span>Drag empty space to move</span>
     <span>TOUCH</span><span>Touch any object or soldier to lift it with your mind</span>
@@ -248,6 +263,22 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
   <button class="ghost" id="sndbtn">SOUND TEST</button>
 </div>
 
+<div id="parlorui" class="hidden">
+  <div class="pl-head"><b>MOTH'S PARLOR</b><span id="plmarks"></span></div>
+  <div class="pl-line" id="plline"></div>
+  <div class="pl-btns">
+    <button class="go" id="overclockbtn">OVERCLOCK</button>
+    <div class="pl-row"><button class="ghost" id="plarm">THE ARM</button><button class="ghost" id="pltalk">MOTH</button></div>
+  </div>
+</div>
+
+<div id="chart" class="screen hidden">
+  <div class="ch-head">CANTOR SOUND <span>· MOTH'S CHART · PICK THE NIGHT</span></div>
+  <canvas id="chartc"></canvas>
+  <div id="chartinfo"></div>
+  <div class="ch-btns"><button class="go" id="chartgo">OVERCLOCK</button><button class="ghost" id="chartback">BACK</button></div>
+</div>
+
 <div id="sndtest" class="screen hidden">
   <h1>SOUND TEST</h1>
   <div class="sndsub">TAP A / B / C TO HEAR IT · TAP AGAIN FOR THE NEXT TAKE · WHAT YOU TAP IS WHAT PLAYS</div>
@@ -262,6 +293,7 @@ canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touc
   <div class="next" id="endnext"></div>
   <div class="stats" id="endstats"></div>
   <button class="go" id="againbtn">AGAIN</button>
+  <button class="ghost hidden" id="parlorbtn">SIT · MOTH'S CHAIR</button>
 </div>
 <div id="arm" class="screen hidden">
   <h1>THE ARM</h1>

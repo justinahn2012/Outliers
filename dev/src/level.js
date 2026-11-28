@@ -6,11 +6,13 @@ import { G, GRP, ALL, rand } from './state.js';
 import { A } from './assets.js';
 import { makeFacadeKit } from './facade.js';
 import { buildLandmarks } from './landmarks.js';
+import { buildWorld, atmoFor } from './world.js';
 import { drawLedger, drawTally, ledgerFit } from './ledger.js';
 
-function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+export function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 let seed = 1337;
-function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+export function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+export function setSeed(s) { seed = s; }
 const cloneTex = (t, rx, ry) => { const c = t.clone(); c.repeat.set(rx, ry); c.needsUpdate = true; return c; };
 
 export function signTexture(text, color, vertical, sub) {
@@ -240,7 +242,7 @@ export function buildEnvironment(renderer, scene) {
   pm.dispose();
 }
 
-function pbr(prefix, rx, ry, extra = {}) {
+export function pbr(prefix, rx, ry, extra = {}) {
   return new THREE.MeshStandardMaterial({
     map: cloneTex(A.tex[prefix + '_d'], rx, ry), normalMap: cloneTex(A.tex[prefix + '_n'], rx, ry),
     roughnessMap: cloneTex(A.tex[prefix + '_arm'], rx, ry), aoMap: null, metalnessMap: null, roughness: 1, metalness: 0,
@@ -272,7 +274,8 @@ function treeGeometry() {
 }
 
 // ---------- level ----------
-export function buildLevel(scene, world, wet) {
+export function buildLevel(scene, world, wet, CH) {
+  const C1 = !CH || CH.num === 1, W = C1 ? null : CH.world;
   const L = { lights: [], update: null, lampHeads: [], gates: [], vents: [], spots: [], fades: [], roofs: [], lampPosts: [], noBatch: [], trees: [] };
   // Every lamp, neon and lantern registers a light "spot"; only the POOL nearest the camera get a real
   // point light each frame, so the shader cost stays flat however big the world gets.
@@ -285,15 +288,19 @@ export function buildLevel(scene, world, wet) {
   const groundMat = new CANNON.Material('ground');
   G.groundMat = groundMat;
   const ground = new CANNON.Body({ mass: 0, material: groundMat, collisionFilterGroup: GRP.GROUND, collisionFilterMask: ALL });
+  if (C1) {
   ground.addShape(new CANNON.Box(new CANNON.Vec3(70, 0.5, 58.5)), new CANNON.Vec3(25, -0.5, -33.9));      // x -45..95, z 24.6 .. -92.4
   ground.addShape(new CANNON.Box(new CANNON.Vec3(32.7, 0.5, 21.8)), new CANNON.Vec3(47.3, -0.5, -114.2)); // container yard + shed: x 14.6..80, z -92.4..-136
   ground.addShape(new CANNON.Box(new CANNON.Vec3(20.7, 0.5, 8)), new CANNON.Vec3(-41.3, -0.5, -112));     // ferry pier: x -62..-20.6, z -120..-104
   ground.addShape(new CANNON.Box(new CANNON.Vec3(17.6, 0.5, 19.1)), new CANNON.Vec3(-3.0, -0.5, -111.5)); // Pier 9 docks: x -20.6..14.6, z -92.4..-130.6
   world.addBody(ground); G.groundBody = ground;
+  L.bounds = { x0: -70, x1: 70, z0: -175, z1: 60 };
+  }
   const wall = (cx, cy, cz, hx, hy, hz) => {
     const b = new CANNON.Body({ mass: 0, material: groundMat, collisionFilterGroup: GRP.STATIC, collisionFilterMask: ALL });
     b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz))); b.position.set(cx, cy, cz); world.addBody(b); return b;
   };
+  if (C1) {
   wall(-13.6, 15, -5, 1, 15, 30); wall(13.6, 15, 9.25, 1, 15, 15.75); wall(13.6, 15, -23.75, 1, 15, 11.25);
   wall(-11.8, 15, -27.4, 4.2, 15, 1); wall(11.8, 15, -27.4, 4.2, 15, 1);
   wall(0, 0.48, 24.85, 14, 0.48, 0.22);
@@ -316,6 +323,7 @@ export function buildLevel(scene, world, wet) {
   }
   const fill = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ color: 0x0f1013, roughness: 1 }));
   fill.rotation.x = -Math.PI / 2; fill.position.set(0, -0.02, -20); scene.add(fill); wet.hide.push(fill);
+  }
 
   // Brick facades with real glass windows (instanced), storefronts and rooftop clutter
   // facades: mostly soot-dark brick, with red brick, industrial brick and painted render mixed in (seeded, so the city is stable)
@@ -495,19 +503,6 @@ export function buildLevel(scene, world, wet) {
     }
     roofTop(x0, x1, z0, z1, h, mats.find(q => q !== roofMat), opts.skylights || 0);
   };
-  seed = 4242;
-  [[-27, -17.5, 15], [-15.5, -3.5, 11], [-1.5, 11, 17], [13, 25, 10]].forEach(([z0, z1, h]) => bldg(-28, -12.7, z0, z1, h, 'x'));
-  [[-27, -12.5, 13], [3, 14, 12], [16, 25, 9]].forEach(([z0, z1, h]) => bldg(12.7, 28, z0, z1, h, 'x'));
-  // six bare street trees in grated pits along the kerbs
-  for (const [tx, tz] of [[-9.1, -11], [-9.1, 2.5], [-9.1, 23], [9.1, -19], [9.1, 6], [9.1, 23]]) {
-    L.trees.push([tx, 0, tz, L.trees.length + 1]);
-    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: GRP.STATIC, collisionFilterMask: ALL }); b.addShape(new CANNON.Cylinder(0.15, 0.15, 2.4, 8)); b.position.set(tx, 1.2, tz); world.addBody(b);
-  }
-  // the side-street corner is one storey so its roof doesn't fill the lane's frame (environment.md Fix 8)
-  block(12.7, 20, -1.5, 1, 9, ['-x', '-z'], { noStore: ['-x', '-z'] });
-  // Neon
-  // vertical signs are blade signs (environment.md Fix 3): they face +z (the camera) and stick out from the wall at x
-  // into the street, on a backing box with two brackets; rotY only says which way the street is (sin > 0: +x)
   const signBack = new THREE.MeshStandardMaterial({ color: 0x0c0d10, metalness: 0.5, roughness: 0.5 });
   const sign = (text, color, vertical, x, y, z, rotY, w, h, sub) => {
     const t = signTexture(text, color, vertical, sub);
@@ -523,6 +518,29 @@ export function buildLevel(scene, world, wet) {
     const back = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, h + 0.2, 0.1), signBack.clone()); back.position.set(x, y, z); back.rotation.y = rotY; back.translateZ(-0.07); scene.add(back);
     return [m, back];
   };
+  // Victorian lamp posts (photoscanned) with warm sodium-ish pools and a hint of volumetric haze
+  const lampSrc = A.gltf.street_lamp.scene;
+  const haloTex = (() => { const [c, x] = canvas(64, 64); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.2, 'rgba(255,255,255,0.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const coneMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uCol: { value: new THREE.Color(1.0, 0.62, 0.3) } },
+    vertexShader: 'varying float vY; varying vec3 vN; varying vec3 vV; void main(){ vY = uv.y; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform vec3 uCol; varying float vY; varying vec3 vN; varying vec3 vV; void main(){ float edge = pow(abs(dot(vN, vV)), 1.6); gl_FragColor = vec4(uCol * 0.08 * vY * vY * edge, 1.0); }',
+  });
+  if (C1) {
+  seed = 4242;
+  [[-27, -17.5, 15], [-15.5, -3.5, 11], [-1.5, 11, 17], [13, 25, 10]].forEach(([z0, z1, h]) => bldg(-28, -12.7, z0, z1, h, 'x'));
+  [[-27, -12.5, 13], [3, 14, 12], [16, 25, 9]].forEach(([z0, z1, h]) => bldg(12.7, 28, z0, z1, h, 'x'));
+  // six bare street trees in grated pits along the kerbs
+  for (const [tx, tz] of [[-9.1, -11], [-9.1, 2.5], [-9.1, 23], [9.1, -19], [9.1, 6], [9.1, 23]]) {
+    L.trees.push([tx, 0, tz, L.trees.length + 1]);
+    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: GRP.STATIC, collisionFilterMask: ALL }); b.addShape(new CANNON.Cylinder(0.15, 0.15, 2.4, 8)); b.position.set(tx, 1.2, tz); world.addBody(b);
+  }
+  // the side-street corner is one storey so its roof doesn't fill the lane's frame (environment.md Fix 8)
+  block(12.7, 20, -1.5, 1, 9, ['-x', '-z'], { noStore: ['-x', '-z'] });
+  // Neon
+  // vertical signs are blade signs (environment.md Fix 3): they face +z (the camera) and stick out from the wall at x
+  // into the street, on a backing box with two brackets; rotY only says which way the street is (sin > 0: +x)
   sign('RAMEN', '#ff2a8a', true, -12.7, 7.5, -9, Math.PI / 2, 1.3, 5.2);
   sign('HOTEL', '#19e3ff', true, 12.7, 8, -20, -Math.PI / 2, 1.3, 5.2);
   sign('BAR', '#ff5040', true, 12.7, 5.5, 8.5, -Math.PI / 2, 1.1, 3.2);
@@ -541,15 +559,6 @@ export function buildLevel(scene, world, wet) {
   };
   addSpot(-11.9, 7.5, -8.4, 0xff2a8a, 22, 15, 1.7); addSpot(11.9, 8, -19.4, 0x19e3ff, 22, 15, 1.7);
 
-  // Victorian lamp posts (photoscanned) with warm sodium-ish pools and a hint of volumetric haze
-  const lampSrc = A.gltf.street_lamp.scene;
-  const haloTex = (() => { const [c, x] = canvas(64, 64); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.2, 'rgba(255,255,255,0.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const coneMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uCol: { value: new THREE.Color(1.0, 0.62, 0.3) } },
-    vertexShader: 'varying float vY; varying vec3 vN; varying vec3 vV; void main(){ vY = uv.y; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'uniform vec3 uCol; varying float vY; varying vec3 vN; varying vec3 vV; void main(){ float edge = pow(abs(dot(vN, vV)), 1.6); gl_FragColor = vec4(uCol * 0.08 * vY * vY * edge, 1.0); }',
-  });
   const lampSpots = [[-9.4, -17], [9.4, -5], [-9.4, 7], [9.4, 18], [-9.4, -26 + 4], [9.4, -24]];
   for (const [lx, lz] of lampSpots) {
     const lamp = lampSrc.clone(); lamp.position.set(lx, 0, lz); lamp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); lamp.userData.static = true; scene.add(lamp); L.lampPosts.push([lx, lz]);
@@ -588,8 +597,10 @@ export function buildLevel(scene, world, wet) {
     const b = new CANNON.Body({ mass: 0, collisionFilterGroup: GRP.STATIC, collisionFilterMask: ALL }); b.addShape(new CANNON.Cylinder(0.18, 0.18, 0.8, 8)); b.position.set(hx, 0.4, hz); world.addBody(b);
   }
 
+  }
   // ---- the rest of Chapter 1: Pier 9 Market, Gut Lane, Pier 9 docks ----
-  buildPier9({ scene, world, wet, block, sign, addSpot, groundMat, L, haloTex, coneMat, lampSrc });
+  if (C1) buildPier9({ scene, world, wet, block, sign, addSpot, groundMat, L, haloTex, coneMat, lampSrc });
+  else buildWorld(W, { scene, world, wet, block, sign, addSpot, groundMat, L, haloTex, coneMat, lampSrc, kit });
   const inst = (geo, mat, list, color) => {
     const im = new THREE.InstancedMesh(geo, mat, list.length); const M = new THREE.Matrix4(), Q = new THREE.Quaternion();
     list.forEach((w, i) => { Q.setFromEuler(new THREE.Euler(0, w.ry, 0)); M.compose(w.p, Q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, M); if (color && w.col) im.setColorAt(i, w.col); });
@@ -601,6 +612,7 @@ export function buildLevel(scene, world, wet) {
 
 
   // Pier edge + harbour
+  if (C1) {
   const conc = pbr('concrete_wall_008', 10, 0.5);
   const barrier = new THREE.Mesh(new THREE.BoxGeometry(28, 0.96, 0.44), conc); barrier.position.set(0, 0.48, 24.85); barrier.castShadow = barrier.receiveShadow = true; scene.add(barrier);
   const stripe = new THREE.Mesh(new THREE.BoxGeometry(28, 0.1, 0.46), new THREE.MeshStandardMaterial({ color: 0xc8a232, roughness: 0.6 })); stripe.position.set(0, 0.86, 24.85); scene.add(stripe);
@@ -608,6 +620,7 @@ export function buildLevel(scene, world, wet) {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(160, 80), new THREE.MeshStandardMaterial({ color: 0x020509, roughness: 0.06, metalness: 0.85, envMapIntensity: 1.5 }));
   water.rotation.x = -Math.PI / 2; water.position.set(0, -1.1, 65); scene.add(water); wet.hide.push(water);
   G.waterY = -1.1;
+  }
 
   // Light: dim cool moonlight (shadows), city-glow ambient
   const hemi = new THREE.HemisphereLight(0x3d5a66, 0x15110e, 0.22); scene.add(hemi);
@@ -669,7 +682,7 @@ export function buildLevel(scene, world, wet) {
   const mistMat = new THREE.MeshBasicMaterial({ map: mistTex, color: mistCol, transparent: true, opacity: 0.07, depthWrite: false, fog: false });
   const mists = []; for (let i = 0; i < MISTN; i++) { const m = new THREE.Mesh(mistGeo, mistMat); m.position.set(rand(-15, 15), 0.4 + Math.random() * 0.8, rand(-15, 15)); m.rotation.y = Math.random() * 6; m.renderOrder = 14; scene.add(m); wet.hide.push(m); L.noBatch.push(m); mists.push(m); }
   // per-zone atmosphere (lighting_vfx.md Appendix A): hemisphere, moon, fog, exposure, wetness and mist lerp over 1.5 s
-  const ZL = [
+  const ZL = !C1 ? W.zones.map(atmoFor).map(([hc, hi, mi, fc, fd, ex, wt, mn, ma]) => ({ hc: new THREE.Color(hc), hi, mi, fc: new THREE.Color(fc).multiplyScalar(1.25), fd: 0.019 + (fd - 0.022) * 0.6, ex, wt, mn, ma })) : [
     ['#3d5a66', 0.22, 0.38, '#0b1216', 0.022, 1.20, 1.0, 8, 0.07], ['#46606a', 0.26, 0.40, '#0d1418', 0.020, 1.15, 0.85, 6, 0.06],
     ['#3d5a66', 0.18, 0.34, '#0b1216', 0.030, 1.20, 0.9, 8, 0.07], ['#3d5a66', 0.16, 0.30, '#0e1214', 0.020, 1.15, 0.6, 6, 0.06],
     ['#50707a', 0.24, 0.30, '#0e1a1f', 0.026, 1.10, 0.25, 8, 0.08], ['#34505a', 0.14, 0.28, '#0a1013', 0.032, 1.20, 1.0, 6, 0.08],
@@ -679,6 +692,7 @@ export function buildLevel(scene, world, wet) {
   const ZC = { hc: new THREE.Color(0x3d5a66), hi: 0.22, mi: 0.38, fc: new THREE.Color(0x0b1216), fd: 0.022, ex: 1.2, wt: 1, mn: 8, ma: 0.07 };
   let mistTint = new THREE.Color(1, 1, 1), mistTintT = 0, lastZ = 0;
   const rain = new THREE.Mesh(rg, rainMat); rain.frustumCulled = false; rain.renderOrder = 15; scene.add(rain); wet.hide.push(rain);
+  if (W && W.dry) { rain.visible = false; splashes.visible = false; }
   const _sd = [], _hl = new THREE.Vector3(), _mt = new THREE.Color(1, 1, 1);
   L.update = (dt, center) => {
     kit.update(dt);
@@ -722,6 +736,7 @@ export function buildLevel(scene, world, wet) {
       if (scene.fog && scene.fog.isFogExp2) { scene.fog.color.copy(ZC.fc); scene.fog.density = ZC.fd; }
       if (G.renderer) G.renderer.toneMappingExposure = ZC.ex;
       wet.uniforms.uWet.value = ZC.wt;
+      if (W) { const inside = W.dry || (ZONES[lastZ] && ZONES[lastZ].indoor); rain.visible = !inside; splashes.visible = !inside; }
       // mist: re-centred on the view as it drifts with the wind; tinted toward the strongest nearby light every 0.5 s
       mistTintT -= dt; if (mistTintT <= 0) { mistTintT = 0.5; let best = null, bi = 0; for (const l of POOL) if (l.intensity > bi) { bi = l.intensity; best = l; } _mt.copy(best ? best.color : _mt.set(1, 1, 1)); }
       mistTint.lerp(_mt, Math.min(1, dt * 2)); mistMat.color.copy(ZC.fc).multiplyScalar(6.0).lerp(mistTint.clone().multiplyScalar(0.16), 0.35); mistMat.opacity = ZC.ma;
@@ -771,7 +786,7 @@ export function buildLevel(scene, world, wet) {
       streaks.count = n; streaks.instanceMatrix.needsUpdate = true; sa.needsUpdate = true;
     };
   }
-  L.finishBeacons(); L.finishCables();
+  L.finishBeacons(); if (L.finishCables) L.finishCables();
   // bare trees: one instanced draw; bare branches throwing moon shadows on wet stone
   { const tg = treeGeometry(), tim = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 0.6 }), L.trees.length);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -781,7 +796,7 @@ export function buildLevel(scene, world, wet) {
     L.drift = L.drift || []; const Z0 = new THREE.Matrix4().makeScale(0, 0, 0);
     L.trees.forEach(([x, y, z], i) => { if (y > 0.1) return; const m0 = new THREE.Matrix4(); tim.getMatrixAt(i, m0); let gone = false;
       L.drift.push({ x, y: 3, z, r: 2.6, what: 'tree', drift() { gone = !gone; tim.setMatrixAt(i, gone ? Z0 : m0); tim.instanceMatrix.needsUpdate = true; return true; } }); }); }
-  L.decals = makeDecals(scene, ZONES, { stacks: L.stacks, trees: L.trees.filter(t => t[1] < 0.1) });
+  L.decals = makeDecals(scene, ZONES, { stacks: L.stacks, trees: L.trees.filter(t => t[1] < 0.1), generic: !C1, dry: !!(W && W.dry) });
   return L;
 }
 
@@ -880,7 +895,7 @@ function softRectTexture() {
 }
 
 // A Census checkpoint: amber hologram wall with scrolling text that blocks the way until the zone is clear.
-function makeGate(scene, world, groundMat, x0, x1, z, alongZ = false) {
+export function makeGate(scene, world, groundMat, x0, x1, z, alongZ = false) {
   // alongZ: the gate spans z0..z1 (given as x0..x1) at x = z
   const w = x1 - x0, H = 3.4, cx = (x0 + x1) / 2;
   const tex = gateTextTexture();

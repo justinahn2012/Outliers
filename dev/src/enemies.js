@@ -21,6 +21,15 @@ export const ETYPES = {
   informant:{ hp: 40,  speed: 5.6, mass: 70,  scale: 0.97, model: 'civ_m',  clips: CIVM,   stagger: 6,  grip: true, label: 'INFORMANT', walkRef: 1.5, runRef: 5.0 },
   clerk:    { hp: 26,  speed: 4.4, mass: 10,  scale: 1.0,  drone: 'clerk', stagger: 1, grip: true, label: 'CLERK', hover: 2.5 },
   lamplighter: { hp: 640, speed: 3.0, mass: 400, scale: 1.0, drone: 'lamp', stagger: 9999, grip: false, label: 'LAMPLIGHTER', hover: 7.5, boss: true },
+  // later nights
+  archivist: { hp: 460, speed: 2.6, mass: 260, scale: 1.24, model: 'marksman', clips: MALE, stagger: 70, grip: false, label: 'ARCHIVIST', walkRef: 1.5, runRef: 5.0, boss: true, heavy: true },
+  deputy:    { hp: 520, speed: 3.0, mass: 240, scale: 1.12, model: 'marksman2', clips: FEMALE, stagger: 70, grip: false, label: 'DEPUTY ANAND', walkRef: 1.45, runRef: 5.2, boss: true },
+  weil:      { hp: 700, speed: 2.4, mass: 300, scale: 1.08, model: 'civ_f', clips: { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' }, stagger: 9999, grip: false, label: 'REGISTRAR C. WEIL · LIVE', walkRef: 1.45, runRef: 5.2, boss: true },
+  orderly:   { hp: 55,  speed: 3.8, mass: 78,  scale: 1.0,  model: 'counter',  clips: MALE,   stagger: 14, grip: true, label: 'ORDERLY', walkRef: 1.5, runRef: 5.0 },
+  diver:     { hp: 70,  speed: 3.4, mass: 90,  scale: 1.02, model: 'lobber',   clips: MALE,   stagger: 14, grip: true, label: 'DIVER', walkRef: 1.5, runRef: 5.0 },
+  witness:   { hp: 30,  speed: 1.3, mass: 70,  scale: 0.97, model: 'civ_m',  clips: CIVM,   stagger: 6,  grip: true, label: 'WITNESS', walkRef: 1.5, runRef: 5.0, civilian: true },
+  camera:    { hp: 40,  speed: 3.6, mass: 10,  scale: 1.0,  drone: 'clerk', stagger: 1, grip: true, label: 'LIVE', hover: 3.4 },
+  corrector: { hp: 600, speed: 3.2, mass: 400, scale: 1.0, drone: 'lamp', stagger: 9999, grip: false, label: 'CORRECTOR', hover: 6.5, boss: true },
 };
 
 // Census drones: a small Clerk (stamps objects so they can't be lifted) and the big Lamplighter searchlight
@@ -92,8 +101,8 @@ function spotTexture() {
 
 let ringTex = null;
 // ring colour says what it is from above: brawler red, rifle amber, grenades green, shield steel, runner white, heavy crimson
-const RING = { counter: [1.2, 0.26, 0.22], marksman: [1.3, 0.72, 0.14], lobber: [0.36, 1.2, 0.3], warden: [0.25, 1.15, 1.3], informant: [1.3, 1.25, 1.1], auditor: [1.4, 0.1, 0.08], clerk: [1.3, 0.7, 0.15], lamplighter: [1, 1, 1] };
-const RING_SHAPE = { counter: 'solid', marksman: 'chevron', lobber: 'dash', warden: 'double', informant: 'dots', auditor: 'dial', clerk: 'diamond', lamplighter: 'solid' };
+const RING = { counter: [1.2, 0.26, 0.22], marksman: [1.3, 0.72, 0.14], lobber: [0.36, 1.2, 0.3], warden: [0.25, 1.15, 1.3], informant: [1.3, 1.25, 1.1], auditor: [1.4, 0.1, 0.08], clerk: [1.3, 0.7, 0.15], lamplighter: [1, 1, 1], archivist: [1.5, 0.45, 0.08], deputy: [1.3, 0.72, 0.14], weil: [1.5, 0.95, 0.35], orderly: [1.1, 1.15, 1.2], diver: [0.3, 0.9, 1.3], witness: [1.3, 1.25, 1.1], camera: [1.4, 0.2, 0.15], corrector: [1, 1, 1] };
+const RING_SHAPE = { counter: 'solid', marksman: 'chevron', lobber: 'dash', warden: 'double', informant: 'dots', auditor: 'dial', clerk: 'diamond', lamplighter: 'solid', archivist: 'dial', deputy: 'dial', weil: 'dial', orderly: 'solid', diver: 'dash', witness: 'dots', camera: 'diamond', corrector: 'solid' };
 const ringTexes = {};
 function ringTexture(shape) {
   if (ringTexes[shape]) return ringTexes[shape];
@@ -158,7 +167,11 @@ export function spawnEnemy(type, x, z) {
   // per-type silhouettes (characters.md Fix 10): Security cap brim (Marksman), fire helmet + air cylinder (Lobber), riot
   // visor + bulk (Warden); hide the gear each model carries that isn't ours
   if (type === 'warden') c.obj.scale.set(s * 1.055, s, s * 1.055);
-  const HIDE = { marksman: /pistol/, lobber: /flashlight/, warden: /machinegun|shotgun|pistol/ }[type];
+  if (type === 'archivist') c.obj.scale.set(s * 1.08, s, s * 1.08);
+  const HIDE = { marksman: /pistol/, lobber: /flashlight/, warden: /machinegun|shotgun|pistol/, archivist: /machinegun|shotgun|pistol/, deputy: /pistol/, diver: /flashlight/ }[type];
+  // colour the later nights' people: Halden whites, divers in black rubber, the Archivist sooted, Weil in Registrar grey
+  const TINT = { orderly: [1.9, 1.9, 1.95], diver: [0.35, 0.38, 0.42], archivist: [0.55, 0.45, 0.38], weil: [0.85, 0.85, 0.92], witness: [1.0, 0.95, 0.9], deputy: [0.8, 0.82, 0.9] }[type];
+  if (TINT) c.obj.traverse(o => { if (o.isMesh && o.material && o.material.color && !(o.material.alphaTest > 0)) { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(...TINT)); } });
   if (HIDE) c.obj.traverse(o => { if (o.isMesh && HIDE.test(o.material.name)) o.visible = false; });
   model.position.y = -0.85 * s;
   const B = c.bones;
@@ -186,6 +199,15 @@ export function spawnEnemy(type, x, z) {
     gear.counterPaint('4118');
     const vm = new THREE.MeshStandardMaterial({ color: 0x1a0804, emissive: 0xff5a20, emissiveIntensity: 1.5 });
     gear.vents = [0, 1].map(() => { const v = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.02), vm); G.scene.add(v); return v; });
+  }
+  if (type === 'archivist') {
+    // the incinerator: a fuel tank on his back and a lance in his right hand, its pilot light always burning
+    const tm = new THREE.MeshStandardMaterial({ color: 0x3a2a20, metalness: 0.6, roughness: 0.5 });
+    const tank = new THREE.Group(); for (const o of [-0.09, 0.09]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.5, 12), tm); t.position.set(o, 0, 0); tank.add(t); }
+    G.scene.add(tank); gear.tank = tank;
+    const lance = new THREE.Group(); const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.8, 8), tm); rod.position.y = 0.3; lance.add(rod);
+    const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.2, 0.3), toneMapped: false })); pilot.position.y = 0.72; lance.add(pilot);
+    G.scene.add(lance); gear.lance = lance; gear.pilot = pilot;
   }
   if (type === 'warden') {
     // pauldrons widen his shoulder line ~0.2 m: "heavy" from above, with a cyan edge (characters.md Fix 10)
@@ -464,6 +486,13 @@ export function updateEnemyVisual(e, dt) {
   }
   if (e.gear.pauldrons && B.lU && B.rU) {
     [B.lU, B.rU].forEach((U, k) => { const pd = e.gear.pauldrons[k]; U.getWorldPosition(_p); pd.position.set(_p.x, _p.y + 0.06, _p.z); pd.quaternion.copy(e.root.quaternion); pd.visible = e.fade > 0.3; });
+  }
+  if (e.gear.tank) {
+    const fy = Math.sin(e.yaw || 0), fz = Math.cos(e.yaw || 0), y0 = e.body.position.y;
+    e.gear.tank.position.set(e.body.position.x - fy * 0.32, y0 + 0.55 * e.def.scale, e.body.position.z - fz * 0.32); e.gear.tank.rotation.set(0, e.yaw || 0, 0); e.gear.tank.visible = e.fade > 0.3 && !e.held;
+    if (B.rH) { B.rH.getWorldPosition(_p); e.gear.lance.position.copy(_p); } else e.gear.lance.position.set(e.body.position.x + fy * 0.4, y0 + 0.3, e.body.position.z + fz * 0.4);
+    _bt.set(fy, 0.25, fz).normalize(); e.gear.lance.quaternion.setFromUnitVectors(_up, _bt); e.gear.lance.visible = e.fade > 0.3;
+    e.gear.pilot.scale.setScalar(e.state === 'flame' ? 2.4 : e.state === 'windup' ? 1.6 : 1);
   }
   if (e.gear.baton && B.rH && B.rF) {
     B.rH.getWorldPosition(_p); B.rF.getWorldPosition(_bt);

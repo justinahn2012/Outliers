@@ -105,6 +105,7 @@ export function makeDecals(scene, zones, extra = {}) {
   const list = [];   // [cell, x, z, yaw, scale]
   const add = (cell, x, z, yaw = R() * 6.283, sc = 0.85 + R() * 0.3) => list.push([cell, x, z, yaw, sc]);
   // ---- Harrow by hand (Appendix B2)
+  if (!extra.generic) {
   for (const [x, z] of [[2, 20], [-2, 8.5], [2, -6], [-2, -19], [-5, 1]]) add(D.manhole, x, z);
   for (const [x, z] of extra.stacks || []) add(D.manhole, x + 1.2, z + 0.6);
   for (const [x, , z] of extra.trees || []) add(D.treepit, x, z, 0, 1);
@@ -118,6 +119,7 @@ export function makeDecals(scene, zones, extra = {}) {
   add(D.stencil, -2.2, -10.8, 0.15, 1); add(D.stencil, 3.6, 1.2, 0, 1); add(D.stencil, 0, -24.5, 0, 1);
   add(D.slow, 4, 13.5, 0, 1); add(D.slow, -4, -18, Math.PI, 1);
   for (let k = 0; k < 16; k++) { const side = k % 2 ? 1 : -1, z = 22 - k * 3.0; add([D.litter, D.leaves, D.cardboard, D.glass][k % 4], side * (8.6 + R() * 1.6), z); }
+  }
   // ---- the other zones by rule: [cell, count, where] where = 'any' | 'edge' (within 1 m of a long edge) | 'mid' (near the long centreline)
   const RULES = {
     1: [[D.sticker, 12, 'any'], [D.drain, 6, 'edge'], [D.treepit, 4, 'edge'], [D.leaves, 4, 'edge'], [D.litter, 4, 'edge']],
@@ -130,6 +132,18 @@ export function makeDecals(scene, zones, extra = {}) {
     8: [[D.rope, 6, 'edge'], [D.rust, 10, 'edge'], [D.oil, 8, 'any'], [D.tread, 6, 'any'], [D.moss, 4, 'edge'], [D.litter, 6, 'edge']],
     9: [[D.rope, 6, 'edge'], [D.litter, 6, 'any'], [D.rust, 4, 'edge'], [D.glass, 4, 'any'], [D.chalk, 4, 'edge']],
   };
+  // later nights: rules by zone kind (and none at all in the dry present: the dust is the decal there)
+  const BYKIND = {
+    street: [[D.manhole, 3, 'any'], [D.drain, 6, 'edge'], [D.oil, 6, 'any'], [D.litter, 6, 'edge'], [D.leaves, 4, 'edge'], [D.tar, 4, 'any'], [D.patch, 2, 'any'], [D.stencil, 2, 'mid']],
+    lane: [[D.litter, 8, 'edge'], [D.cardboard, 6, 'edge'], [D.oil, 6, 'edge'], [D.weeds, 3, 'edge'], [D.glass, 3, 'edge']],
+    plaza: [[D.sticker, 10, 'any'], [D.drain, 4, 'edge'], [D.leaves, 4, 'edge'], [D.litter, 4, 'edge'], [D.codes, 3, 'any']],
+    yard: [[D.rust, 10, 'any'], [D.tread, 8, 'any'], [D.oil, 6, 'any'], [D.crack, 6, 'any'], [D.hazard, 3, 'any'], [D.bay, 3, 'any']],
+    hall: [[D.floordrain, 3, 'any'], [D.pallet, 4, 'any'], [D.hazard, 3, 'any'], [D.tread, 4, 'any'], [D.crack, 4, 'any']],
+    pier: [[D.rope, 6, 'edge'], [D.rust, 6, 'edge'], [D.oil, 6, 'any'], [D.moss, 4, 'edge'], [D.litter, 4, 'edge']],
+    basin: [[D.moss, 10, 'any'], [D.weeds, 8, 'any'], [D.leaves, 6, 'any'], [D.crack, 4, 'any']],
+    island: [[D.leaves, 6, 'edge'], [D.drain, 4, 'edge'], [D.codes, 3, 'any']],
+  };
+  if (extra.generic) { for (const k of Object.keys(RULES)) delete RULES[k]; if (!extra.dry) zones.forEach((Z, zi) => { if (BYKIND[Z.kind]) RULES[zi] = BYKIND[Z.kind]; }); }
   for (const zi in RULES) {
     const Z = zones[zi]; if (!Z) continue;
     const rects = Z.rects.map(r => ({ x0: r[0], x1: r[1], z0: r[2], z1: r[3], a: (r[1] - r[0]) * (r[3] - r[2]) }));

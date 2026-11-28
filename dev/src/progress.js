@@ -15,7 +15,7 @@ export const MAX_RANK = 3, MAX_LEVEL = 20;
 export const xpToNext = (lv) => 100 + (lv - 1) * 60;
 
 const KEY = 'outliers.overclock.save.v1';
-export const P = { level: 1, xp: 0, points: 0, ranks: {}, checkpoint: 0, done: false, frags: [], marks: 41, runs: 41, unlock: { surge: false, root: false, rewrite: false } };
+export const P = { level: 1, xp: 0, points: 0, ranks: {}, checkpoint: 0, done: false, frags: [], marks: 41, runs: 41, unlock: { surge: false, root: false, rewrite: false }, night: 1, cps: {}, nights: {}, items: {}, ended: null };
 for (const s of SKILLS) P.ranks[s.id] = 0;
 
 export function load() {
@@ -24,9 +24,15 @@ export function load() {
     const d = JSON.parse(raw);
     Object.assign(P, { level: d.level | 0 || 1, xp: d.xp | 0, points: d.points | 0, checkpoint: d.checkpoint | 0, done: !!d.done, frags: Array.isArray(d.frags) ? d.frags.slice(0, 200) : [], marks: Math.max(41, d.marks | 0), runs: Math.max(41, d.runs | 0), unlock: { surge: !!(d.unlock && d.unlock.surge), root: !!(d.unlock && d.unlock.root), rewrite: !!(d.unlock && d.unlock.rewrite) } });
     for (const s of SKILLS) P.ranks[s.id] = Math.min(MAX_RANK, (d.ranks && d.ranks[s.id]) | 0);
+    // every night keeps its own checkpoint; saves from before the nights existed were all Chapter 1
+    P.cps = d.cps && typeof d.cps === 'object' ? d.cps : { 1: d.checkpoint | 0 };
+    P.nights = d.nights && typeof d.nights === 'object' ? d.nights : (d.done ? { 1: { done: true } } : {});
+    P.items = d.items && typeof d.items === 'object' ? d.items : {};
+    P.ended = d.ended || null;
+    P.checkpoint = P.cps[P.night] | 0;
   } catch (e) { /* private mode or blocked storage: play without saving */ }
 }
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* ignore */ } }
+export function save() { P.cps[P.night] = P.checkpoint; try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* ignore */ } }
 export const rank = (id) => P.ranks[id] || 0;
 
 // returns number of levels gained
@@ -41,7 +47,7 @@ export function buy(id) {
   if (P.points <= 0 || rank(id) >= MAX_RANK) return false;
   P.ranks[id]++; P.points--; save(); return true;
 }
-export function resetAll() { P.level = 1; P.xp = 0; P.points = 0; P.checkpoint = 0; P.done = false; P.frags = []; P.marks = 41; P.runs = 41; P.unlock = { surge: false, root: false, rewrite: false }; for (const s of SKILLS) P.ranks[s.id] = 0; save(); }
+export function resetAll() { P.level = 1; P.xp = 0; P.points = 0; P.checkpoint = 0; P.done = false; P.frags = []; P.marks = 41; P.runs = 41; P.cps = {}; P.nights = {}; P.items = {}; P.ended = null; P.unlock = { surge: false, root: false, rewrite: false }; for (const s of SKILLS) P.ranks[s.id] = 0; save(); }
 
 // derived stats
 export const stat = {

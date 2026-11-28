@@ -10,7 +10,7 @@ import { G, GRP, ALL, NO_HERO, TUNE, clamp, lerp, rand, damp } from './state.js'
 import { initAudio, sfx, setHum, setMasterMuted, setListener, setFreeze, setAmbience, sfxSlots, auditionSlot, sfxPickCode, audioStats, setMusic, musicReset, setTheme, musicSting, setMusicOn, musicOn, musicPreview, musicStats } from './audio.js';
 import { FX } from './fx.js';
 import { Tether } from './fx.js';
-import { buildLevel, buildEnvironment, Wet } from './level.js';
+import { buildLevel, buildEnvironment, Wet, makeGate } from './level.js';
 import { makeCyber } from './cyber.js';
 import { makeDigitizer } from './digitize.js';
 import { staticBatch, mergeGroupByMaterial } from './batch.js';
@@ -27,7 +27,9 @@ import { initInput, moveVector, input } from './input.js';
 import { loadAssets, A, makeCharacter, addRim } from './assets.js';
 import { Powers, Shock, Front, sharedHaloTexture as sharedHalo } from './powers.js';
 import { ZONES, GATES, zoneAt, rectOf } from './level.js';
-import { CHAPTER } from './chapter1.js';
+import { CHAPTER, NIGHT, goNight, NIGHT_LIST, nightOpen } from './chapters/index.js';
+const C1 = CHAPTER.num === 1;
+PROG.night = NIGHT;
 import { P as PROG, SKILLS, MAX_RANK, xpToNext, load as loadProgress, save as saveProgress, addXP, buy as buySkill, rank, stat, resetAll } from './progress.js';
 
 // ======================= renderer / scene =======================
@@ -186,15 +188,15 @@ async function boot() {
     btn.textContent = 'LOAD FAILED — RELOAD'; console.error(err); return;
   }
   buildEnvironment(renderer, scene);
-  level = buildLevel(scene, world, wet); G.level = level; level.facade.sfx = sfx;
+  level = buildLevel(scene, world, wet, CHAPTER); G.level = level; level.facade.sfx = sfx;
   level.gates.forEach((g, k) => { if (k >= ZONES.length - 1 && g.sweepOrder) g.sweepOrder(); });   // sweep orders, held by the Auditor until the sweep ends
-  G.furniture = makeFurniture(scene, world);
+  if (C1) G.furniture = makeFurniture(scene, world);
   // breaking glass is a reward beat: cold glitter (not metal sparks) and a pale flash ring on the ground (lighting Fix 10)
   level.facade.onShatter = (P) => {
     for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 4, u = Math.random(); FX.add.emit(P.c.x + (Math.random() - 0.5) * P.w * 0.8, P.c.y + (Math.random() - 0.5) * P.h * 0.8, P.c.z, Math.cos(a) * sp + P.n.x * 2, u * 3, Math.sin(a) * sp + P.n.z * 2, 1.6, 1.8, 2.0, 0.4 + Math.random() * 0.5, 0.05, 0.02, 18, 1.5); }
     FX.rings.spawn(P.c.x + P.n.x * 0.9, 0.04, P.c.z + P.n.z * 0.9, 0.2, 1.4, 0.18, 0xcfe6ff, 0.6);
   };
-  cyber = makeCyber(scene, level, wet, world); G.cyber = cyber;
+  cyber = makeCyber(scene, level, wet, world, CHAPTER); G.cyber = cyber;
   G.digit = makeDigitizer(scene);
   G.trails = makeTrails(scene);
   G.tally = makeTally(scene); G.tape = makeTape(scene);
@@ -210,6 +212,7 @@ async function boot() {
   world.addContactMaterial(new CANNON.ContactMaterial(G.charMat, G.charMat, { friction: 0, restitution: 0 }));
   world.addContactMaterial(new CANNON.ContactMaterial(G.charMat, G.propMat, { friction: 0.02, restitution: 0.05 }));
   hero = createHero(); G.scarf = makeScarf(scene, hero);
+  spawnNPCs();
   G.hero = hero;
   loadProgress(); applyStats(false); hero.hp = hero.maxHp; hero.focus = hero.maxFocus; buildFragments();
   { const st = ZONES[PROG.checkpoint || 0].start; hero.body.position.set(st[0], 0.85, st[1]); }
@@ -387,6 +390,7 @@ function registerHit(e, o, impact, cp) {
 function damageEnemy(e, dmg, dir, force, src) {
   if (e.dead || !e.alive) return;
   if (e.retreating) return;
+  if (e.type === 'weil' && e.watched) { e.flinch = 0.15; if ((e.renewT = (e.renewT || 0) - 1) < 0) { e.renewT = 3; num(_v2.set(e.body.position.x, 2.6, e.body.position.z), 'RENEWED · LIVE', 'hurt', 1); } return; }
   e.hp -= dmg; e.hpShow = 2.5; e.flinch = 0.22; e.pop = 0.08; e.hitDir = dir ? (e.hitDir || new THREE.Vector3()).set(dir.x, 0, dir.z).normalize() : e.hitDir;
   if (e.type === 'auditor' && G.mission && G.mission.kind === 'auditor1' && e.hp < e.maxHp * 0.5) { e.hp = Math.max(e.hp, e.maxHp * 0.45); startRetreat(e); }
   if (e.type === 'lamplighter' && !e.half && e.hp < e.maxHp * 0.5) {
@@ -1015,7 +1019,8 @@ function updateThrown(dt) {
       }
       if (best && bd > 0.05 && bd < 12) { b.position.x = best[0]; b.position.z = best[1]; b.position.y = Math.max(b.position.y, 1.5); b.velocity.scale(-0.25, b.velocity); }
     }
-    if (b.position.y < -4 || Math.abs(b.position.x) > 70 || b.position.z < -175 || b.position.z > 60) {
+    const BB = level.bounds;
+    if (b.position.y < -4 || b.position.x < BB.x0 || b.position.x > BB.x1 || b.position.z < BB.z0 || b.position.z > BB.z1) {
       if (o.kind === 'prop') removeProp(o);
       else if (o.kind === 'enemy') { if (!o.dead) { o.dead = true; G.stats.kills++; } removeEnemy(o); }
       else if (o.kind === 'grenade') removeGrenade(o);
@@ -1368,7 +1373,12 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _up = new THREE
 
 function aiBrain(e, dt, dist, nx, nz, hp) {
   const b = e.body, sp = e.def.speed;
-  const T = e.type;
+  const T = e.type === 'orderly' || e.type === 'diver' ? 'counter' : e.type === 'corrector' ? 'lamplighter' : e.type;
+  if (T === 'archivist') return archivistBrain(e, dt, dist, nx, nz, hp);
+  if (T === 'deputy') return deputyBrain(e, dt, dist, nx, nz, hp);
+  if (T === 'weil') return weilBrain(e, dt, dist, nx, nz, hp);
+  if (T === 'camera') return cameraBrain(e, dt, dist, nx, nz, hp);
+  if (T === 'witness') return witnessBrain(e, dt, dist, nx, nz, hp);
   if (T === 'warden') {
     if (e.state === 'move') {
       if (dist < 1.9 && e.atkCD <= 0) { e.state = 'windup'; e.stateT = 0; sfx.windup(e.body.position); return [0, 0]; }
@@ -1553,6 +1563,88 @@ function aiBrain(e, dt, dist, nx, nz, hp) {
   }
   return [0, 0];
 }
+// ---- later nights' bosses
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+// the Archivist: walks in, plants, sweeps an incinerator cone at her; at half strength he burns faster
+function archivistBrain(e, dt, dist, nx, nz, hp) {
+  const b = e.body, sp = e.def.speed;
+  if (!e.half && e.hp < e.maxHp * 0.5) { e.half = true; sayList([['archivist', 'Paper is a rumour. I am the record.']]); G.waveQueue.push('clerk', 'clerk', 'counter'); }
+  if (e.state === 'move') {
+    if (dist < 6.8 && e.atkCD <= 0) { e.state = 'windup'; e.stateT = 0; e.fireYaw = Math.atan2(nx, nz); sfx.windup(b.position); return [0, 0]; }
+    return [nx * sp, nz * sp];
+  }
+  if (e.state === 'windup') { e.yaw = e.fireYaw; if (e.stateT > (e.half ? 0.5 : 0.85)) { e.state = 'flame'; e.stateT = 0; } return [0, 0]; }
+  if (e.state === 'flame') {
+    e.fireYaw += clamp(angDiff(Math.atan2(nx, nz), e.fireYaw), -1, 1) * dt * (e.half ? 1.3 : 0.85); e.yaw = e.fireYaw;
+    const fx = Math.sin(e.fireYaw), fz = Math.cos(e.fireYaw), ox = b.position.x + fx * 0.9, oz = b.position.z + fz * 0.9;
+    for (let k = 0; k < 6; k++) { const sp2 = rand(7, 11), a = e.fireYaw + rand(-0.3, 0.3); FX.add.emit(ox, 1.25, oz, Math.sin(a) * sp2, rand(-0.3, 0.8), Math.cos(a) * sp2, 1.6, rand(0.5, 0.8), 0.12, rand(0.45, 0.7), 0.25, 0.9, -1.2, 1.4, 0.9); }
+    if (Math.random() < 0.5) FX.smoke.emit(ox + fx * rand(2, 6), rand(1, 2.4), oz + fz * rand(2, 6), rand(-0.3, 0.3), rand(0.5, 1.2), rand(-0.3, 0.3), 0.05, 0.04, 0.035, 1.4, 0.8, 2.4, -0.2, 0.6, 0.5);
+    const dx = hp.x - b.position.x, dz = hp.z - b.position.z, d = Math.hypot(dx, dz) || 1;
+    if (d < 7.4 && (dx * fx + dz * fz) / d > 0.84) { e.burnT = (e.burnT || 0) - dt; if (e.burnT <= 0) { e.burnT = 0.22; hurtHero(5, b.position, 2); } }
+    for (const o of G.props) { if (!o.alive || o.held) continue; const qx = o.body.position.x - b.position.x, qz = o.body.position.z - b.position.z, qd = Math.hypot(qx, qz) || 1; if (qd < 7 && (qx * fx + qz * fz) / qd > 0.84 && Math.random() < dt * 0.5) FX.sparks(o.body.position, 3, 2, [1, 0.5, 0.15]); }
+    if (e.stateT > 1.9) { e.state = 'move'; e.atkCD = e.half ? rand(1.0, 1.6) : rand(2.0, 2.8); }
+    return [0, 0];
+  }
+  return [0, 0];
+}
+// Deputy Anand: keeps her distance, fires count-bolts, and writes cordons live across her path
+function deputyBrain(e, dt, dist, nx, nz, hp) {
+  const b = e.body, sp = e.def.speed;
+  e.cordT = (e.cordT ?? 5) - dt;
+  if (e.cordT <= 0) { e.cordT = e.hp < e.maxHp * 0.5 ? 5 : 8; writeCordon(hp, nx, nz); }
+  if (e.atkCD <= 0 && dist < 15) {
+    e.atkCD = e.hp < e.maxHp * 0.5 ? rand(0.9, 1.3) : rand(1.6, 2.2);
+    const from = new THREE.Vector3(b.position.x + nx * 0.5, 1.4, b.position.z + nz * 0.5);
+    for (const da of e.hp < e.maxHp * 0.5 ? [-0.16, 0, 0.16] : [0]) { const a = Math.atan2(nx, nz) + da; spawnBolt(from.clone(), new THREE.Vector3(Math.sin(a), (1.1 - 1.4) / Math.max(1, dist), Math.cos(a)).normalize(), 7, e); }
+  }
+  const want = dist < 8 ? -1 : dist > 12 ? 1 : 0, side = Math.sin(G.rt * 0.7 + e.flailPh) * 0.8;
+  return [(nx * want - nz * side) * sp, (nz * want + nx * side) * sp];
+}
+const LIVE_CORDONS = [];
+function writeCordon(hp, nx, nz) {
+  // a short cordon written live a few metres from her, across the way she's moving (or across the line to the Deputy)
+  const v = hero.body.velocity, sp = Math.hypot(v.x, v.z), ax = sp > 1 ? v.x / sp : -nx, az = sp > 1 ? v.z / sp : -nz;
+  const cx = hp.x + ax * 3.2, cz = hp.z + az * 3.2, alongZ = Math.abs(ax) > Math.abs(az), w = 6;
+  const g = alongZ ? makeGate(scene, world, G.groundMat, cz - w / 2, cz + w / 2, cx, true) : makeGate(scene, world, G.groundMat, cx - w / 2, cx + w / 2, cz, false);
+  g.renewed('CORDON WRITTEN LIVE · DEPUTY'); g.life = 6; LIVE_CORDONS.push(g); sfx.stamp(g.pos); FX.rings.spawn(cx, 0.1, cz, 0.4, 3, 0.5, 0xff9a1a, 0.9);
+}
+function updateLiveCordons(dt) {
+  for (let i = LIVE_CORDONS.length - 1; i >= 0; i--) { const g = LIVE_CORDONS[i]; g.update(dt); g.life -= dt; if (g.life <= 0 && !g.open) g.openNow(); if (g.life < -2) { g.snapOpen(); LIVE_CORDONS.splice(i, 1); } }
+}
+// Weil: provisioned. While her LIVE cameras watch her she renews (no damage sticks); break them and she's mortal
+function weilBrain(e, dt, dist, nx, nz, hp) {
+  const b = e.body, sp = e.def.speed;
+  const cams = G.enemies.filter(o => o.type === 'camera' && !o.dead);
+  e.watched = cams.length > 0;
+  if (e.watched && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + dt * 60);
+  e.camT = (e.camT ?? 14) - dt;
+  if (!cams.length && e.camT <= 0) { e.camT = e.hp < e.maxHp * 0.5 ? 9 : 13; for (let k = 0; k < (e.hp < e.maxHp * 0.5 ? 4 : 3); k++) G.waveQueue.push('camera'); sayList([['weil', 'Cameras. Everybody is watching.']]); }
+  if (e.atkCD <= 0 && dist < 16) {
+    e.atkCD = rand(1.4, 2.0);
+    const from = new THREE.Vector3(b.position.x + nx * 0.5, 1.5, b.position.z + nz * 0.5), n = e.hp < e.maxHp * 0.5 ? 5 : 3;
+    for (let k = 0; k < n; k++) { const a = Math.atan2(nx, nz) + (k - (n - 1) / 2) * 0.14; spawnBolt(from.clone(), new THREE.Vector3(Math.sin(a), -0.02, Math.cos(a)).normalize(), 6.5, e); }
+  }
+  const want = dist < 6 ? -0.8 : dist > 10 ? 0.7 : 0;
+  return [nx * want * sp, nz * want * sp];
+}
+// a LIVE camera drone: orbits whoever it's broadcasting (Weil), a thin amber link back to her
+function cameraBrain(e, dt, dist, nx, nz, hp) {
+  const b = e.body, star = G.enemies.find(o => o.type === 'weil' && !o.dead) || null;
+  b.velocity.y += ((e.def.hover + Math.sin(G.rt * 2 + e.flailPh) * 0.25 - b.position.y) * 3 - b.velocity.y) * 0.15;
+  e.orbit = (e.orbit ?? e.flailPh * 6) + dt * 0.6;
+  const cx = star ? star.body.position.x : hp.x, cz = star ? star.body.position.z : hp.z;
+  const tx = cx + Math.cos(e.orbit) * 5, tz = cz + Math.sin(e.orbit) * 5, dx = tx - b.position.x, dz = tz - b.position.z, d = Math.hypot(dx, dz) || 1;
+  e.yaw = star ? Math.atan2(cx - b.position.x, cz - b.position.z) : e.yaw;
+  if (star && Math.random() < dt * 6) { const t = Math.random(); FX.add.emit(b.position.x + (cx - b.position.x) * t, b.position.y + (1.6 - b.position.y) * t, b.position.z + (cz - b.position.z) * t, 0, 0, 0, 1.4, 0.6, 0.12, 0.25, 0.08, 0.04); }
+  return [dx / d * Math.min(e.def.speed, d), dz / d * Math.min(e.def.speed, d)];
+}
+// a witness (the Recount): a counted citizen who looks; while she's in their eyeline the city's SIGHTING fills
+function witnessBrain(e, dt, dist, nx, nz, hp) {
+  e.look = e.look ?? (e.flailPh * 6);
+  e.look += Math.sin(G.rt * 0.4 + e.flailPh * 5) * dt * 0.6;
+  e.yaw = e.look;
+  return [0, 0];
+}
 function lampBrain(e, dt, dist, nx, nz, hp) {
   const b = e.body;
   b.velocity.y += ((e.def.hover + Math.sin(G.rt * 0.9) * 0.4 - b.position.y) * 2 - b.velocity.y) * 0.1;
@@ -1626,7 +1718,7 @@ function unlockPower(k, quiet = false) {
   if (k === 'root') G.ult = 100;          // the first one is free
 }
 // restarting past the point where she remembered a power keeps it
-function syncUnlocksForCheckpoint(z) { if (z >= 1) unlockPower('surge', true); if (z >= 3) unlockPower('rewrite', true); if (z >= 7) unlockPower('root', true); }
+function syncUnlocksForCheckpoint(z) { if (CHAPTER.powers === 'all') { for (const k of ['surge', 'rewrite', 'root']) unlockPower(k, true); return; } if (CHAPTER.powers) { for (const k of CHAPTER.powers) unlockPower(k, true); return; } if (z >= 1) unlockPower('surge', true); if (z >= 3) unlockPower('rewrite', true); if (z >= 7) unlockPower('root', true); }
 function syncPowerButtons() {
   ui.surge.style.display = hasPower('surge') ? '' : 'none';
   ui.ult.style.display = hasPower('root') ? '' : 'none';
@@ -1904,7 +1996,7 @@ function pickSpawn(type) {
 function spawnNow(t) {
   const [x, z] = pickSpawn(t);
   const e = spawnEnemy(t, x + rand(-0.6, 0.6), z + rand(-0.6, 0.6)); attach(e);
-  if (G.zone === 4) FX.dust(_v2.set(e.body.position.x, 0.3, e.body.position.z), 5, 1.4, 1); else { spawnColumn(e.body.position.x, e.body.position.z); sfx.spawn(e.body.position); }
+  if (ZONES[G.zone] && (C1 ? G.zone === 4 : ZONES[G.zone].dark)) FX.dust(_v2.set(e.body.position.x, 0.3, e.body.position.z), 5, 1.4, 1); else { spawnColumn(e.body.position.x, e.body.position.z); sfx.spawn(e.body.position); }
   if (t === 'warden' && !G.seenWarden) { G.seenWarden = true; }
   return e;
 }
@@ -2046,11 +2138,12 @@ const zoneLoaded = new Set();
 function ensureZoneProps(center) {
   for (let i = 0; i < ZONES.length; i++) {
     const want = Math.abs(i - center) <= 1;
-    if (want && !zoneLoaded.has(i)) { zoneLoaded.add(i); for (const o of populateZone(i)) attach(o); if (i === 4) buildCages(); if (i === 1) buildRelays(); }
+    const ZC = CHAPTER.zones[i] || {}, hasCages = C1 ? i === 4 : !!ZC.cageAt, hasRelays = C1 ? i === 1 : !!ZC.relayAt;
+    if (want && !zoneLoaded.has(i)) { zoneLoaded.add(i); for (const o of populateZone(i)) attach(o); if (hasCages) buildCages(i); if (hasRelays) buildRelays(i); }
     else if (!want && zoneLoaded.has(i) && Math.abs(i - center) >= 2) {
       zoneLoaded.delete(i);
       for (const o of [...G.props]) if (o.zone === i && !o.held) removeProp(o);
-      if (i === 4) clearCages(); if (i === 1) clearRelays();
+      if (hasCages) clearCages(); if (hasRelays) clearRelays();
     }
   }
 }
@@ -2064,7 +2157,7 @@ function resetProps() {
 function enterZone(i) {
   G.zone = i; G.zState = 'fight'; G.stepI = -1; G.reinforced = false; G.mission = null;
   if (G.drift) G.drift.zoneChanged(i);
-  setAmbience(i, ZONES[i].id === 'cold');
+  setAmbience(i, ZONES[i].id === 'cold' || !!ZONES[i].indoor);
   PROG.checkpoint = i; saveProgress();
   ensureZoneProps(i);
   nav.place = null;
@@ -2088,22 +2181,66 @@ function startNextStep() {
   if (S.kind === 'rescue') G.mission.target = CAGES.length;
   if (S.kind === 'lockdown') G.mission.left = S.time;
   if (S.kind === 'chase') startChase(S);
+  if (S.kind === 'search') startSearch(S);
+  if (S.kind === 'hold') { G.mission.p = 0; G.mission.time = S.time; holdMark(S); }
+  if (S.kind === 'boss') { const [bx, bz] = S.at; const e = spawnEnemy(S.boss, bx, bz); attach(e); spawnColumn(bx, bz); sfx.spawn({ x: bx, z: bz }); G.mission.boss = e; G.bossE = e; }
+  if (S.kind === 'walk') setObjective(S.sub, new THREE.Vector3(S.to[0], 0, S.to[1]), S.label || S.sub);
+}
+// ---- search: she reads analog things (she can't lift paper): stand at one and it reads itself to her
+const SEARCH = [];
+function startSearch(S) {
+  clearSearch();
+  for (const [x, z, text] of S.spots) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 6, 18, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.4, 1.0), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.geometry.translate(0, 3, 0); m.position.set(x, 0, z); scene.add(m);
+    SEARCH.push({ x, z, text, t: 0, done: false, m });
+  }
+}
+function clearSearch() { for (const q of SEARCH) scene.remove(q.m); SEARCH.length = 0; }
+function updateSearch(dt) {
+  if (!SEARCH.length) return;
+  const hp = heroCenter();
+  for (const q of SEARCH) {
+    if (q.done) continue;
+    q.m.material.opacity = 0.16 + Math.sin(G.rt * 3 + q.x) * 0.06;
+    if (Math.random() < dt * 1.2) FX.rings.spawn(q.x, 0.06, q.z, 0.2, 1.6, 0.8, 0xffe8c0, 0.7);
+    const d = Math.hypot(hp.x - q.x, hp.z - q.z);
+    if (d < 1.8) { q.t += dt; if ((q.tick = (q.tick || 0) - dt) <= 0) { q.tick = 0.35; num(_v2.set(q.x, 2.1, q.z), `READING ${Math.min(100, Math.round(q.t / 1.4 * 100))}%`, 'psi', 0.7); } }
+    else q.t = Math.max(0, q.t - dt * 0.5);
+    if (q.t >= 1.4) { q.done = true; scene.remove(q.m); gainXP(30, _v2.set(q.x, 1.4, q.z)); sfx.levelUp(); DLG.q.unshift({ w: 'reading', t: q.text }); G.glitch = Math.max(G.glitch, 0.15); }
+  }
+}
+// ---- hold: keep them off something while it finishes (Rook's camera, a door, a write)
+let holdRing = null;
+function holdMark(S) {
+  if (holdRing) scene.remove(holdRing);
+  holdRing = new THREE.Mesh(new THREE.RingGeometry(S.r - 0.12, S.r, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.35, 1.0), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+  holdRing.rotation.x = -Math.PI / 2; holdRing.position.set(S.at[0], 0.05, S.at[1]); scene.add(holdRing);
+}
+function updateHold(dt, S, M) {
+  if (!holdRing) return;
+  const hp = heroCenter(), inside = Math.hypot(hp.x - S.at[0], hp.z - S.at[1]) < S.r;
+  if (M.p < S.time) { if (inside) M.p += dt; holdRing.material.opacity = inside ? 0.35 + Math.sin(G.rt * 4) * 0.1 : 0.18; }
+  else { scene.remove(holdRing); holdRing = null; }
 }
 function zoneCleared() {
   const i = G.zone; G.zState = 'clear'; G.mission = null;
   banner(i < OPENABLE ? 'CORDON LAPSED' : 'SWEEP TERMINATED', ZD(i).next, 2.0);
   sayList(ZD(i).clear, true); musicSting('clear');
+  if (ZD(i).onClear) { PROG.items[ZD(i).onClear] = true; saveProgress(); }
   hero.hp = Math.min(hero.maxHp, hero.hp + 35);
   gainXP(80);
   for (const st of ZD(i).steps) if (st.seal != null && level.gates[st.seal] && !level.gates[st.seal].open) openGate(st.seal);   // the lockdown lapses with the zone
   if (i < OPENABLE) { openGate(i); G.unlocked = i + 1; const P = level.gates[i].pos; setObjective(ZD(i).next, P, ZONES[i + 1].name); ensureZoneProps(i + 1); }
   else {
     // the sweep is over: every checkpoint left in the district loses its count
-    setObjective(ZD(i).next, level.mothDoor, "MOTH'S DOOR");
+    setObjective(ZD(i).next, level.exit || level.mothDoor, C1 ? "MOTH'S DOOR" : ZD(i).next);
     level.gates.forEach((g, k) => { if (k >= OPENABLE) g.openNow(); });
   }
 }
-function aliveCount() { return G.enemies.filter(e => !e.dead && !e.failed && e.type !== 'informant').length; }
+function aliveCount() { return G.enemies.filter(e => !e.dead && !e.failed && e.type !== 'informant' && e.type !== 'witness').length; }
+// mission kinds added by later nights register here (flood, escort, sight, wipe ...)
+const EXTRA_KINDS = {}, EXTRA_TEXT = {}, RESET_HOOKS = [];
 function stepDone() {
   const S = STEP(), M = G.mission; if (!S || !M) return false;
   const clear = !G.waveQueue.length && aliveCount() === 0;
@@ -2114,6 +2251,14 @@ function stepDone() {
     case 'lockdown': return M.left <= 0 && clear;
     case 'chase': return M.done;
     case 'auditor1': return M.retreated && clear;
+    case 'search': return SEARCH.length > 0 && SEARCH.every(q => q.done) && clear;
+    case 'hold': return M.p >= S.time && clear;
+    case 'boss': return M.boss && (M.boss.dead || !M.boss.alive) && clear;
+    case 'walk': { const hp = heroCenter(); return Math.hypot(hp.x - S.to[0], hp.z - S.to[1]) < (S.r || 2.2); }
+    case 'flood': return M.done;
+    case 'escort': return M.done && clear;
+    case 'sight': return M.done && clear;
+    case 'wipe': return M.done;
   }
   return clear;
 }
@@ -2126,13 +2271,18 @@ function updateWaves(dt) {
   safe(() => updateRelays());
   updateLocks(dt);
   updateChase(dt);
+  updateLiveCordons(dt); updateNPCs(dt);
   for (const N of CHAPTER.near || []) { if (G.said && G.said.has(N)) continue; if (G.zone >= N[3] && Math.hypot(hp.x - N[0], hp.z - N[1]) < N[2]) { (G.said = G.said || new Map()).set(N, 1); sayList(N[4]); } }
   if (G.zState === 'fight') {
     if (zoneBreak > 0) { zoneBreak -= dt; if (zoneBreak <= 0) startNextStep(); return; }
     const S = STEP(), M = G.mission; if (!S || !M) return;
     M.t += dt;
     // continuous pressure while an objective is open
-    const objectiveOpen = (S.kind === 'relays' && RELAYS.some(r => r.alive)) || (S.kind === 'rescue' && CAGES.some(c => !c.freed)) || (S.kind === 'lockdown' && M.left > 0);
+    const objectiveOpen = (S.kind === 'relays' && RELAYS.some(r => r.alive)) || (S.kind === 'rescue' && CAGES.some(c => !c.freed)) || (S.kind === 'lockdown' && M.left > 0)
+      || (S.kind === 'search' && SEARCH.some(q => !q.done)) || (S.kind === 'hold' && M.p < S.time) || (S.kind === 'boss' && M.boss && !M.boss.dead) || ((S.kind === 'escort' || S.kind === 'sight' || S.kind === 'flood') && !M.done);
+    if (S.kind === 'search') updateSearch(dt);
+    if (S.kind === 'hold') updateHold(dt, S, M);
+    if (EXTRA_KINDS[S.kind]) EXTRA_KINDS[S.kind](dt, S, M);
     if (S.trickle && objectiveOpen) {
       M.trickleT -= dt;
       if (M.trickleT <= 0 && aliveCount() + G.waveQueue.length < (S.cap || 5)) { M.trickleT = S.every; G.waveQueue.push(S.trickle[Math.floor(Math.random() * S.trickle.length)]); }
@@ -2165,18 +2315,23 @@ function updateWaves(dt) {
     ui.left.textContent = G.objective ? '▸ ' + G.objective.text : '';
     const nx = G.zone + 1;
     if (nx < ZONES.length && zoneAt(hp.x, hp.z) === nx) enterZone(nx);
-    else if (nx >= ZONES.length && level.mothDoor && Math.hypot(hp.x - level.mothDoor.x, hp.z - level.mothDoor.z) < 1.9) startEnding();
+    else if (nx >= ZONES.length) { const ex = level.exit || level.mothDoor; if (ex && Math.hypot(hp.x - ex.x, hp.z - ex.z) < 1.9) startEnding(); }
   }
 }
 function missionText(S, M) {
   const n = aliveCount() + G.waveQueue.length;
   const enemies = `${n} ON STATION`;
   const mmss = (t) => { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  if (EXTRA_TEXT[S.kind]) return EXTRA_TEXT[S.kind](S, M, enemies, mmss);
   switch (S.kind) {
     case 'relays': { const d = RELAYS.filter(r => !r.alive).length; return d < RELAYS.length ? `RELAYS ${d}/${RELAYS.length} · ${enemies}` : enemies; }
     case 'rescue': { const d = CAGES.filter(c => c.freed).length; return d < CAGES.length ? `FREED ${d}/${CAGES.length} · ${enemies}` : enemies; }
     case 'lockdown': return M.left > 0 ? `LAMPLIGHTER IN ${mmss(M.left)} · ${enemies}` : enemies;
-    case 'chase': return G.chase ? `INFORMANT ${mmss(G.chase.left)}` : '';
+    case 'chase': return G.chase ? `${S.who || 'INFORMANT'} ${mmss(G.chase.left)}` : '';
+    case 'search': { const d = SEARCH.filter(q => q.done).length; return d < SEARCH.length ? `${S.label || 'READ'} ${d}/${SEARCH.length} · ${enemies}` : enemies; }
+    case 'hold': return M.p < S.time ? `${S.label || 'ROOK'} ${Math.floor(M.p / S.time * 100)}% · ${enemies}` : enemies;
+    case 'boss': return M.boss && !M.boss.dead ? `${M.boss.def.label} · ${enemies}` : enemies;
+    case 'walk': return S.sub;
     default: return enemies;
   }
 }
@@ -2232,9 +2387,9 @@ function updateLocks(dt) {
 // ---- Tally relays (Checkpoint Plaza) ----
 const RELAYS = []; G.relays = RELAYS;
 const relayMat = new THREE.MeshStandardMaterial({ color: 0x2b2f35, metalness: 0.8, roughness: 0.35 });
-function buildRelays() {
+function buildRelays(zi = 1) {
   if (RELAYS.length) return;
-  for (const [x, z] of [[42.5, -22.5], [56, -10.5], [41.5, 0]]) {
+  for (const [x, z] of (CHAPTER.zones[zi] && CHAPTER.zones[zi].relayAt) || [[42.5, -22.5], [56, -10.5], [41.5, 0]]) {
     const g = new THREE.Group();
     for (const [ox, oz] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, 7, 0.1), relayMat); l.position.set(ox, 3.5, oz); l.castShadow = true; g.add(l); }
     for (let y = 0.8; y < 7; y += 1.1) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.8), relayMat); r.position.y = y; g.add(r); }
@@ -2283,9 +2438,9 @@ function hitRelay(R, dmg, at) {
 // ---- Cold storage cages + the uncounted ----
 const CAGES = [];
 const cageMat = new THREE.MeshStandardMaterial({ color: 0x9aa2aa, metalness: 0.85, roughness: 0.35 });
-function buildCages() {
+function buildCages(zi = 4) {
   if (CAGES.length) return;
-  for (const [x, z] of level.coldSpots) {
+  for (const [x, z] of (CHAPTER.zones[zi] && CHAPTER.zones[zi].cageAt) || level.coldSpots) {
     const g = new THREE.Group();
     const bar = (w, h, d, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), cageMat); m.position.set(px, py, pz); g.add(m); };
     for (const sx of [-1.1, 1.1]) for (let k = 0; k < 6; k++) bar(0.04, 2.4, 0.04, sx, 1.2, -0.95 + k * 0.38);
@@ -2339,7 +2494,7 @@ function makeCiv(x, z, i) {
 // Counted citizens going about the evening. They clear the street when the Census starts a fight, and once in a while one of
 // them skips a frame: a render seam (story seed, never more than that in Act 1).
 const CROWD = []; G.crowd = CROWD; CROWD.zone = -1; CROWD.calm = 0; CROWD.spawnT = 0; CROWD.seamT = 15;
-const CROWD_ZONES = {
+const CROWD_ZONES = !C1 ? (CHAPTER.crowd || {}) : {
   0: { lanes: [[-10.5, -24, 22], [10.5, -24, 22], [-9.7, -24, 22], [9.7, -24, 22]], n: 5 },
   3: { lanes: [[-3.6, -61, -29.5], [3.6, -61, -29.5], [-2.4, -61, -29.5], [2.4, -61, -29.5]], n: 5, browse: 6.0 },
 };
@@ -2359,6 +2514,25 @@ function spawnCitizen(spec, anywhere) {
   CROWD.push(v); return v;
 }
 function clearCrowd() { for (const v of CROWD) scene.remove(v.root); CROWD.length = 0; }
+// people who stand in a night (Rook at his camera, Moth at his bench, the eleven): an idle, a body to bump into
+const NPCS = []; G.npcs = NPCS;
+const NPC_LOOK = { rook: ['m', [0.62, 0.6, 0.58]], moth: ['m', [0.55, 0.45, 0.36]], kid: ['f', [1.05, 0.92, 0.86]], dash: ['m', [0.8, 0.85, 0.95]], informant: ['m', [0.7, 0.66, 0.6]], uncounted: [null, [0.72, 0.64, 0.56]], iris: ['f', [0.9, 0.85, 1.0]], weil: ['f', [0.8, 0.8, 0.88]] };
+function spawnNPCs() {
+  let k = 0;
+  for (const N of level.npcs || []) {
+    if (N.need && !(PROG.nights[N.need] && PROG.nights[N.need].done)) continue;
+    const look = NPC_LOOK[N.who] || NPC_LOOK.uncounted, fem = N.f ?? (look[0] ? look[0] === 'f' : (k % 2 === 1)), pre = fem ? 'f' : 'm';
+    const c = makeCharacter(fem ? 'civ_f' : 'civ_m', { idle: N.pose === 'crouch' ? `${pre}_crouch_idle` : `${pre}_idle_neutral_01` });
+    const tint = N.tint || look[1];
+    for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint));
+    c.obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    const root = new THREE.Group(); root.add(c.obj); root.position.set(N.x, 0, N.z); root.rotation.y = N.ry || 0; scene.add(root);
+    if (c.actions.idle) c.actions.idle.time = Math.random() * 3;
+    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: GRP.STATIC, collisionFilterMask: ALL }); b.addShape(new CANNON.Cylinder(0.32, 0.32, 1.8, 8)); b.position.set(N.x, 0.9, N.z); world.addBody(b);
+    NPCS.push({ ...N, c, root, body: b }); k++;
+  }
+}
+function updateNPCs(dt) { for (const n of NPCS) if (n.root.visible) n.c.mixer.update(dt); }
 function updateCrowd(dt) {
   const spec = CROWD_ZONES[G.zone];
   if (!spec || G.mode !== 'play') { if (CROWD.length) clearCrowd(); CROWD.zone = -1; return; }
@@ -2455,7 +2629,7 @@ const FRAGS = [];
 const fragMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.0, 3.0), toneMapped: false, transparent: true });
 function buildFragments() {
   CHAPTER.zones.forEach((Z, zi) => (Z.frags || []).forEach(([x, z, text], k) => {
-    const id = `c1z${zi}f${k}`;
+    const id = `c${CHAPTER.num}z${zi}f${k}`;
     if (PROG.frags && PROG.frags.includes(id)) return;
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), fragMat); m.position.set(x, 1.0, z); scene.add(m);
     const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: sharedHalo(), color: new THREE.Color(0.8, 0.5, 1.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); h.scale.setScalar(1.3); m.add(h);
@@ -2477,7 +2651,7 @@ function updateFragments(dt) {
     }
   }
 }
-function fragCount() { return (PROG.frags || []).filter(id => id.startsWith('c1')).length; }
+function fragCount() { return (PROG.frags || []).filter(id => id.startsWith(`c${CHAPTER.num}z`)).length; }
 function fragTotal() { return CHAPTER.zones.reduce((n, Z) => n + (Z.frags ? Z.frags.length : 0), 0); }
 
 // ======================= XP =======================
@@ -2501,7 +2675,7 @@ function applyStats(refill) {
 
 // ======================= dialogue =======================
 const DLG = { q: [], cur: null, t: 0, shown: 0 };
-const WHO = { null: 'NULL', rem: 'REM', radio: 'CENSUS RADIO', auditor: 'THE AUDITOR', moth: 'MOTH', rook: 'INSPECTOR ROOK', weil: 'REGISTRAR WEIL', memory: 'MEMORY' };
+const WHO = { null: 'NULL', rem: 'REM', radio: 'CENSUS RADIO', auditor: 'THE AUDITOR', moth: 'MOTH', rook: 'INSPECTOR ROOK', weil: 'REGISTRAR WEIL', memory: 'MEMORY', archivist: 'THE ARCHIVIST', deputy: 'DEPUTY ANAND', halden: 'HALDEN', tape: 'THE TAPE', dash: 'DASH', kid: 'THE GIRL', informant: 'THE INFORMANT', reading: 'READING' };
 function sayList(lines, keep = false) { if (lines) for (const [w, t] of lines) DLG.q.push({ w, t, keep }); }
 function updateDialogue(rdt) {
   const box = ui.dlg;
@@ -2526,7 +2700,7 @@ function startEnding() {
   const before = PROG.marks || 41, add = 1 + (G.stats.evicted || 0);
   G.endMarks = { before, add, total: before + add };
   PROG.marks = before + add; PROG.runs = (PROG.runs || 41) + 1;
-  PROG.checkpoint = 0; PROG.done = true; saveProgress();
+  PROG.checkpoint = 0; PROG.done = true; PROG.nights[NIGHT] = { done: true, at: Date.now() }; saveProgress();
   const run = G.runId;
   $('fade').classList.add('on');
   setTimeout(() => { if (G.runId !== run) return; showMoth(); }, 1300);
@@ -2567,9 +2741,10 @@ function heroDown() {
 function showEnd(won) {
   G.mode = won ? 'win' : G.mode;
   if (won) { sfx.win(); setTheme(true); } else musicSting('counted');
-  $('endtitle').textContent = won ? `CHAPTER ${CHAPTER.num} COMPLETE` : 'COUNTED';
-  $('endquote').textContent = won ? '"It is now."' : '"Not like this. Not again."';
-  $('endnext').textContent = won ? 'NEXT · CHAPTER 2: THE DEPOSITORY · IN DEVELOPMENT' : `RESTART AT ${ZONES[PROG.checkpoint].name}`;
+  $('endtitle').textContent = won ? `CHAPTER ${CHAPTER.num} · ${CHAPTER.title}` : 'COUNTED';
+  $('endquote').textContent = won ? (CHAPTER.quote || '"It is now."') : '"Not like this. Not again."';
+  $('endnext').textContent = won ? 'THE CHAIR IS WAITING' : `RESTART AT ${ZONES[PROG.checkpoint].name}`;
+  $('parlorbtn').classList.toggle('hidden', !won);
   $('againbtn').textContent = 'AGAIN';
   const s = G.stats; const m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
   $('endstats').innerHTML = [
@@ -2595,6 +2770,8 @@ function resetGame() {
   G.ult = 0; G.ultState = null; G.combo = 0; G.surgeCD = 0; G.trauma = 0;
   G.waveQueue = []; G.zState = 'none'; G.chase = null; G.mission = null;
   for (const v of [...CIVS]) removeCiv(v);
+  clearSearch(); if (holdRing) { scene.remove(holdRing); holdRing = null; } for (const g of LIVE_CORDONS) g.snapOpen(); LIVE_CORDONS.length = 0; G.bossE = null;
+  if (RESET_HOOKS.length) for (const f of RESET_HOOKS) f();
   clearDialogue(); setObjective(null);
   if (!G.stats || G.mode !== 'dead') G.stats = { throws: 0, hits: 0, kills: 0, maxCombo: 0, time: 0, blocks: 0, catches: 0 };
   camState.init = false;
@@ -2780,17 +2957,103 @@ $('musbtn').addEventListener('click', (e) => { initAudio(); setMusicOn(!musicOn(
 $('sndbtn').addEventListener('click', () => { initAudio(); sfx.ui(); renderSoundTest(); $('sndtest').classList.remove('hidden'); });
 $('sndclose').addEventListener('click', () => { sfx.ui(); $('sndtest').classList.add('hidden'); });
 $('againbtn').addEventListener('click', () => { sfx.ui(); $('end').classList.add('hidden'); resetGame(); beginRun(); });
-$('startbtn').addEventListener('click', () => { initAudio(); sfx.ui(); $('title').classList.add('hidden'); beginRun(); });
+$('parlorbtn').addEventListener('click', () => { sfx.ui(); goNight(0); });
+$('startbtn').addEventListener('click', () => { initAudio(); sfx.ui(); $('title').classList.add('hidden'); if (CHAPTER.hub) enterParlor(); else beginRun(); });
+
+// ======================= Moth's parlor (night 0) and the chart =======================
+const PARLOR_CAM = [0.3, 8.6, 11.6, 0.2, 1.0, -1.6];
+function lastDone() { let m = 0; for (let k = 1; k <= 9; k++) if (PROG.nights[k] && PROG.nights[k].done) m = k; return m; }
+let parlorTalkI = 0;
+function enterParlor() {
+  G.mode = 'parlor'; G.camOverride = PARLOR_CAM; G.zone = 0; document.body.classList.add('parlor');
+  ui.top.style.display = 'none'; ui.btns.style.display = 'none';
+  $('parlorui').classList.remove('hidden');
+  if (level.tallyWall) level.tallyWall(PROG.marks || 41);
+  $('plmarks').textContent = `${words(PROG.marks || 41).toUpperCase()} MARKS`;
+  setTheme(true); setAmbience(0, true);
+  parlorTalkI = 0; parlorTalk(true);
+  $('overclockbtn').textContent = PROG.nights[9] && PROG.nights[9].done ? 'OPEN THE DOOR' : 'OVERCLOCK';
+  const st = ZONES[0].start; hero.body.position.set(st[0], 0.85, st[1]); hero.body.velocity.set(0, 0, 0);
+}
+function parlorTalk(quiet) {
+  const T = CHAPTER.talk || {}, L = T[lastDone()] || T[0] || [];
+  if (!L.length) return;
+  const [w, t] = L[parlorTalkI % L.length]; parlorTalkI++;
+  $('plline').innerHTML = `<i>${WHO[w] || w}</i>${t}`;
+  if (!quiet) sfx.ui();
+}
+$('pltalk').addEventListener('click', () => parlorTalk());
+$('plarm').addEventListener('click', () => openArm());
+$('overclockbtn').addEventListener('click', () => { sfx.ui(); if (PROG.nights[9] && PROG.nights[9].done) { goNight(10); return; } openChart(); });
+let chartSel = 1;
+function openChart() {
+  $('chart').classList.remove('hidden'); chartSel = 1;
+  for (let k = 9; k >= 1; k--) if (nightOpen(k, PROG.nights) && !(PROG.nights[k] && PROG.nights[k].done)) { chartSel = k; break; }
+  requestAnimationFrame(() => { drawChart(); chartInfo(); });
+}
+function chartInfo() {
+  const N = NIGHT_LIST.find(q => q.n === chartSel), open = nightOpen(chartSel, PROG.nights), done = PROG.nights[chartSel] && PROG.nights[chartSel].done;
+  $('chartinfo').innerHTML = `<b>CHAPTER ${N.n} · ${N.title}</b>${open ? N.line + (done ? ' <span style="color:#b79a72">(again)</span>' : '') : (chartSel === 9 ? 'Not yet. Take back the rest of the Recount first.' : 'Not yet. Bring back the night before it.')}`;
+  $('chartgo').disabled = !open; $('chartgo').style.opacity = open ? 1 : 0.4;
+}
+function drawChart() {
+  const cv = $('chartc'), d = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  cv.width = W * d; cv.height = H * d; const x = cv.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0);
+  let sd = 7; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  const P = (u, v) => [u * W, v * H];
+  x.fillStyle = '#d9ccad'; x.fillRect(0, 0, W, H);
+  // the Sound (south and east), the harbour bay, the agreed sea over the old basin
+  const ink = 'rgba(38,26,18,', sea = '#b9b39b';
+  x.fillStyle = sea; x.beginPath(); x.moveTo(0, H * 0.82);
+  for (let i = 0; i <= 20; i++) { const u = i / 20; x.lineTo(u * W, H * (0.78 - 0.18 * u * u) + Math.sin(u * 17) * 6); }
+  x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fill();
+  x.beginPath(); x.moveTo(...P(0.3, 0.84)); x.bezierCurveTo(...P(0.3, 0.66), ...P(0.58, 0.64), ...P(0.6, 0.76)); x.lineTo(...P(0.6, 0.86)); x.closePath(); x.fill();
+  x.save(); x.strokeStyle = ink + '0.35)'; x.lineWidth = 1; for (let k = 0; k < 40; k++) { const u = 0.08 + k * 0.006; x.beginPath(); x.moveTo(...P(u, 0.64)); x.lineTo(...P(u + 0.2, 0.86)); x.stroke(); } x.restore();
+  x.strokeStyle = ink + '0.85)'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(...P(0.04, 0.62)); x.bezierCurveTo(...P(0.1, 0.6), ...P(0.3, 0.6), ...P(0.34, 0.66)); x.stroke();
+  x.font = '600 10px Georgia, serif'; x.fillStyle = ink + '0.7)'; x.fillText('the old basin (agreed sea)', ...P(0.06, 0.72));
+  // Halden island and the ferry line
+  x.fillStyle = '#cfc3a4'; x.strokeStyle = ink + '0.9)'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(...P(0.83, 0.88), W * 0.09, H * 0.045, -0.2, 0, 6.29); x.fill(); x.stroke();
+  x.setLineDash([4, 5]); x.beginPath(); x.moveTo(...P(0.45, 0.7)); x.quadraticCurveTo(...P(0.65, 0.92), ...P(0.76, 0.88)); x.stroke(); x.setLineDash([]);
+  // streets: a loose ink grid and the Diagonal
+  x.strokeStyle = ink + '0.22)'; x.lineWidth = 1;
+  for (let k = 0; k < 14; k++) { const v = 0.05 + k * 0.045; x.beginPath(); x.moveTo(...P(0.02, v)); x.lineTo(...P(0.98, v + (r() - 0.5) * 0.02)); x.stroke(); }
+  for (let k = 0; k < 12; k++) { const u = 0.04 + k * 0.085; x.beginPath(); x.moveTo(...P(u, 0.03)); x.lineTo(...P(u + (r() - 0.5) * 0.03, 0.7 - 0.1 * u)); x.stroke(); }
+  x.strokeStyle = ink + '0.75)'; x.lineWidth = 3; x.beginPath(); x.moveTo(...P(0.06, 0.06)); x.lineTo(...P(0.94, 0.5)); x.stroke();
+  x.font = 'italic 600 11px Georgia, serif'; x.fillStyle = ink + '0.85)';
+  for (const [t, u, v] of [['Harrow', 0.36, 0.56], ['Customs Quay', 0.06, 0.44], ['Registry', 0.3, 0.17], ['Exchange', 0.58, 0.09], ['the Tallyfield', 0.68, 0.36], ['Pier 9', 0.4, 0.68], ['Halden', 0.79, 0.94], ['THE SOUND', 0.62, 0.97]]) x.fillText(t, ...P(u, v));
+  // compass
+  x.save(); x.translate(...P(0.9, 0.08)); x.strokeStyle = ink + '0.8)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, -16); x.lineTo(4, 0); x.lineTo(0, 16); x.lineTo(-4, 0); x.closePath(); x.stroke(); x.fillStyle = ink + '0.9)'; x.font = '700 10px Georgia'; x.fillText('N', -3, -19); x.restore();
+  // the nights
+  for (const N of NIGHT_LIST) {
+    const [px, py] = P(N.at[0], N.at[1]), open = nightOpen(N.n, PROG.nights), done = PROG.nights[N.n] && PROG.nights[N.n].done;
+    x.globalAlpha = open ? 1 : 0.35;
+    if (N.n === chartSel) { x.strokeStyle = '#7b4dff'; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 17, 0, 6.29); x.stroke(); }
+    x.fillStyle = done ? '#2a1a12' : '#e8dcc0'; x.strokeStyle = '#2a1a12'; x.lineWidth = 2; if (!open) x.setLineDash([3, 3]);
+    x.beginPath(); x.arc(px, py, 11, 0, 6.29); x.fill(); x.stroke(); x.setLineDash([]);
+    x.fillStyle = done ? '#e8dcc0' : '#2a1a12'; x.font = '700 12px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(N.n), px, py + 0.5);
+    x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = '700 9px sans-serif'; x.fillStyle = '#2a1a12'; x.fillText(N.title, px + 14, py - 8);
+    x.globalAlpha = 1;
+  }
+}
+$('chartc').addEventListener('pointerdown', (ev) => {
+  const cv = $('chartc'), rc = cv.getBoundingClientRect(), u = (ev.clientX - rc.left) / rc.width, v = (ev.clientY - rc.top) / rc.height;
+  let best = null, bd = 1e9; for (const N of NIGHT_LIST) { const dd = Math.hypot((N.at[0] - u) * rc.width, (N.at[1] - v) * rc.height); if (dd < bd) { bd = dd; best = N; } }
+  if (best && bd < 40) { chartSel = best.n; sfx.ui(); drawChart(); chartInfo(); }
+});
+$('chartback').addEventListener('click', () => { sfx.ui(); $('chart').classList.add('hidden'); });
+$('chartgo').addEventListener('click', () => { if (!nightOpen(chartSel, PROG.nights)) return; sfx.ui(); goNight(chartSel); });
 
 function titleButtons() {
   const has = PROG.checkpoint > 0 || PROG.level > 1;
   $('startbtn').textContent = PROG.checkpoint > 0 ? 'CONTINUE · ' + ZONES[PROG.checkpoint].name : 'OVERCLOCK';
+  if (!C1) { $('titlech').textContent = CHAPTER.hub ? CHAPTER.title + ' · ' + CHAPTER.place : `CHAPTER ${CHAPTER.num} · ${CHAPTER.title}`; if (CHAPTER.card) $('titlecard').innerHTML = CHAPTER.card; }
+  if (CHAPTER.hub) $('startbtn').textContent = 'SIT';
   $('newbtn').classList.toggle('hidden', !has);
 }
 let confirmNew = false, armWasPaused = false;
 $('newbtn').addEventListener('click', () => {
   if (!confirmNew) { confirmNew = true; $('newbtn').textContent = 'TAP AGAIN TO WIPE SAVE'; return; }
-  resetAll(); confirmNew = false; $('newbtn').textContent = 'START OVER (WIPES SAVE)'; applyStats(false); syncPowerButtons(); titleButtons(); sfx.ui();
+  resetAll(); try { localStorage.setItem('outliers.night', '1'); } catch (e) { /* ignore */ } if (NIGHT !== 1) { location.reload(); return; } confirmNew = false; $('newbtn').textContent = 'START OVER (WIPES SAVE)'; applyStats(false); syncPowerButtons(); titleButtons(); sfx.ui();
 });
 function openArm() {
   armWasPaused = G.paused;
@@ -2800,7 +3063,7 @@ function openArm() {
   const mo = $('armmoth'); if (mo) { mo.textContent = G.armSeen ? '' : CHAPTER.armFirst; if (!G.armSeen) sfx.ink(); G.armSeen = true; }
 }
 function closeArm() {
-  $('arm').classList.add('hidden'); if (G.mode !== 'win') setTheme(false);
+  $('arm').classList.add('hidden'); if (G.mode !== 'win' && G.mode !== 'parlor') setTheme(false);
   if (armWasPaused) $('pause').classList.remove('hidden'); else G.paused = false;
   sfx.ui();
 }
@@ -2882,7 +3145,7 @@ function updateMusic(rdt) {
   for (const e of G.enemies) {
     if (!e.alive || e.dead || e.type === 'informant') continue;
     const d = Math.hypot(e.body.position.x - hp.x, e.body.position.z - hp.z);
-    if ((e.type === 'auditor' || e.type === 'lamplighter') && d < 42) boss = true;
+    if ((e.type === 'auditor' || e.def.boss) && d < 42) boss = true;
     score += d < 14 ? 1 : d < 30 ? (30 - d) / 16 : 0; near = Math.min(near, d);
   }
   const k = G.mission && G.mission.kind;
@@ -2894,6 +3157,7 @@ function updateMusic(rdt) {
 }
 function stepGame(dt, rdt) {
   safe(updateMusic, rdt);
+  if (G.mode === 'parlor') safe(updateNPCs, rdt);
   if (dt > 0) {
     safe(updateHero, dt);
     safe(updateHolds, dt);
@@ -2964,7 +3228,7 @@ function renderFrame(dt, rdt) {
   if (G.tally) safe(() => G.tally.update(rdt));
   if (G.tape) safe(() => G.tape.update());
   // Cold Storage is cold: her breath (and the captives') shows every 2.5 s (art_director.md Fix 10)
-  if (G.zone === 4 && FX.smoke) { G.breathT = (G.breathT || 0) - rdt; if (G.breathT <= 0) { G.breathT = 2.5; const heads = [hero.bones && hero.bones.head]; for (const v of CIVS) if (v.state === 'caged' && v.c.bones) heads.push(Object.values(v.c.bones).find(b => /Head/.test(b.name))); for (const hd of heads) if (hd) { hd.getWorldPosition(_v3); for (let k = 0; k < 3; k++) FX.smoke.emit(_v3.x + rand(-0.05, 0.05), _v3.y + 0.05, _v3.z + rand(-0.05, 0.05), rand(-0.15, 0.15), rand(0.15, 0.35), rand(-0.15, 0.15), 0.86, 0.92, 1.0, rand(0.9, 1.4), 0.06, 0.3, -0.02, 0.6, 0.45); } } }
+  if ((C1 ? G.zone === 4 : ZONES[G.zone] && ZONES[G.zone].cold) && FX.smoke) { G.breathT = (G.breathT || 0) - rdt; if (G.breathT <= 0) { G.breathT = 2.5; const heads = [hero.bones && hero.bones.head]; for (const v of CIVS) if (v.state === 'caged' && v.c.bones) heads.push(Object.values(v.c.bones).find(b => /Head/.test(b.name))); for (const hd of heads) if (hd) { hd.getWorldPosition(_v3); for (let k = 0; k < 3; k++) FX.smoke.emit(_v3.x + rand(-0.05, 0.05), _v3.y + 0.05, _v3.z + rand(-0.05, 0.05), rand(-0.15, 0.15), rand(0.15, 0.35), rand(-0.15, 0.15), 0.86, 0.92, 1.0, rand(0.9, 1.4), 0.06, 0.3, -0.02, 0.6, 0.45); } } }
   updateUI(rdt);
 }
 const PERF = { js: 0, render: 0, rdt: 0 }; window.__perf = PERF;
@@ -2998,6 +3262,13 @@ window.__dbg = {
   zone: (i) => { syncUnlocksForCheckpoint(i); for (const e of [...G.enemies]) removeEnemy(e); G.waveQueue = []; G.chase = null; G.mode = 'play'; G.unlocked = i; setGates(i); ensureZoneProps(i); const st = ZONES[i].start; hero.body.position.set(st[0], 0.85, st[1]); camState.init = false; enterZone(i); },
   clearZone: () => { for (const e of [...G.enemies]) removeEnemy(e); G.waveQueue = []; G.chase = null; G.stepI = ZD(G.zone).steps.length - 1; zoneCleared(); },
   step: () => G.mission,
+  // tests: finish the open objective of the current step (reads every spot, fills a hold, kills the boss, ends a timer)
+  finishStep: () => { const S = STEP(), M = G.mission; if (!S || !M) return 'none';
+    for (const q of SEARCH) { q.t = 9; } if (S.kind === 'hold') M.p = S.time; if (M.boss && !M.boss.dead) { M.boss.watched = false; damageEnemy(M.boss, 99999, null, 0, 'hit'); }
+    if (S.kind === 'lockdown') M.left = 0; if (['flood', 'escort', 'sight', 'wipe'].includes(S.kind)) M.done = true; if (S.kind === 'walk') { hero.body.position.set(S.to[0], 0.9, S.to[1]); }
+    for (const R of RELAYS) if (R.alive) hitRelay(R, 9999); G.waveQueue.length = 0; return S.kind; },
+  nextTarget: () => { const nx = G.zone + 1; if (nx < ZONES.length) { const r = ZONES[nx].rects[0]; return [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2]; } const ex = level.exit || level.mothDoor; return ex ? [ex.x, ex.z] : null; },
+  killAny: () => { for (const e of [...G.enemies]) if (!e.dead) { e.watched = false; damageEnemy(e, 99999, null, 0, 'hit'); } },
   dlg: () => [DLG.cur && DLG.cur.t, ...DLG.q.map(l => l.t)].filter(Boolean),
   drift: () => G.drift && G.drift.stats(),
   driftNow: (n = 1) => G.drift && G.drift.force(n),

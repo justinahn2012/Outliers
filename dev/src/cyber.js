@@ -11,8 +11,8 @@ import { registerTemplate } from './props.js';
 import { drawLedger, drawTally, drawPixel, ledgerFit } from './ledger.js';
 
 const CYAN = new THREE.Color(0x19d3e6), PINK = new THREE.Color(0xff2e7a), AMBER = new THREE.Color(0xff9a1f), CIVIC = new THREE.Color(0xbff6ff), VIOLET = new THREE.Color(0x9b7bff);
-const CENSUS_ZONES = new Set([1, 6]);          // checkpoint plaza, rail yard: Census ground
-const PINK_ZONES = new Set([3]);               // the market
+let CENSUS_ZONES = new Set([1, 6]);          // checkpoint plaza, rail yard: Census ground (later nights: zone.census)
+let PINK_ZONES = new Set([3]);               // the market (later nights: zone.pink)
 let s0 = 777; const R = () => { s0 = (s0 * 16807) % 2147483647; return (s0 - 1) / 2147483646; };
 
 // ------------------------------------------------------------------ the Consensus atlas (R mask tinted colA, G mask tinted colB)
@@ -199,8 +199,14 @@ function mergeByMaterial(g, keep = []) {
   return g;
 }
 
-export function makeCyber(scene, level, wet, world) {
+export function makeCyber(scene, level, wet, world, CH) {
   const C = { mats: [], update: null, stats: {}, tagHooks: [], ticks: [], drift: [] };
+  const C1 = !CH || CH.num === 1, WD = C1 ? {} : CH.world;
+  // the present has no grain left to light: nothing in this layer renders (the overlays it owns stay, empty)
+  const bare = !!WD.empty;
+  if (!C1) { CENSUS_ZONES = new Set(); PINK_ZONES = new Set(); ZONES.forEach((Z, zi) => { if (Z.census) CENSUS_ZONES.add(zi); if (Z.pink) PINK_ZONES.add(zi); }); }
+  const DARK = (zi) => bare || (C1 ? zi === 4 : !!(ZONES[zi] && (ZONES[zi].dark || ZONES[zi].kind === 'room')));
+  const OPENISH = (zi) => C1 ? (zi === 3 || zi === 4 || zi >= 8) : (DARK(zi) || ['hall', 'room', 'pier', 'basin'].includes(ZONES[zi].kind));
   // memory drift (STORY §8): set a holo instance's cell and colours again after it was built
   const reCell = (im, i, cellV, a, b) => { const g = im.geometry.attributes; g.aCell.setXYZW(i, cellV.x, cellV.y, cellV.z, cellV.w); g.aColA.setXYZ(i, a.r, a.g, a.b); g.aColB.setXYZ(i, b.r, b.g, b.b); g.aCell.needsUpdate = g.aColA.needsUpdate = g.aColB.needsUpdate = true; };
   // walls (tall static boxes) — strips and cables only go where there's a facade to fix them to
@@ -252,7 +258,7 @@ export function makeCyber(scene, level, wet, world) {
     C.mats.push(ledMat);
     const perZone = new Map();
     for (const r of allRects) {
-      if (r.zi === 4) continue;                   // Cold Storage is an AR blackout: Moth's uncounted are kept where nothing renders
+      if (DARK(r.zi)) continue;                   // Cold Storage is an AR blackout: Moth's uncounted are kept where nothing renders
       const col = zoneCol(r.zi);
       const edges = [[r.x0, r.z0, r.x1, r.z0, 0, 1], [r.x1, r.z0, r.x1, r.z1, -1, 0], [r.x1, r.z1, r.x0, r.z1, 0, -1], [r.x0, r.z1, r.x0, r.z0, 1, 0]];   // [a, b, inward normal]
       let dist = 0;
@@ -294,7 +300,7 @@ export function makeCyber(scene, level, wet, world) {
   {
     const floor = holoIM(40, 0.34);
     ZONES.forEach((Z, zi) => {
-      if (zi === 4) return;
+      if (DARK(zi)) return;
       const r = Z.rects[Z.rects.length - 1], cx = (r[0] + r[1]) / 2, cz = (r[2] + r[3]) / 2, w = r[1] - r[0], d = r[3] - r[2];
       const census = CENSUS_ZONES.has(zi), a = census ? AMBER : CIVIC, b = census ? new THREE.Color(0xffd9a0) : zoneCol(zi);
       // the plate lies across the street, readable from the camera (south)
@@ -357,7 +363,7 @@ export function makeCyber(scene, level, wet, world) {
       const w = r.x1 - r.x0, d = r.z1 - r.z0, col = zoneCol(r.zi);
       const narrowX = w <= d;                       // cables cross the short way
       const crossLen = narrowX ? w : d, along = narrowX ? d : w;
-      if (crossLen > 26 || r.zi === 3 || r.zi === 4 || r.zi >= 8) continue;   // market has its own canopy; docks/ferry are open water
+      if (crossLen > 26 || OPENISH(r.zi)) continue;   // market has its own canopy; docks/ferry are open water
       // spans skew across the lane (never neat rungs), sparser over wide streets so the canopy frames the play instead of barring it
       const gap = 7 + crossLen * 0.45;
       for (let s = 2 + R() * gap * 0.6; s < along - 2; s += gap * (0.7 + R() * 0.6)) {
@@ -496,7 +502,7 @@ export function makeCyber(scene, level, wet, world) {
   {
     const spots = [];
     const pick = (zi, k) => { const r = ZONES[zi].rects[0]; for (let i = 0; i < k; i++) spots.push([r[0] + (r[1] - r[0]) * (0.2 + R() * 0.6), r[2] + (r[3] - r[2]) * (0.15 + R() * 0.7), 1.4 + R() * 1.2]); };
-    pick(5, 3); pick(8, 2); pick(9, 2);
+    if (C1) { pick(5, 3); pick(8, 2); pick(9, 2); } else if (!bare) ZONES.forEach((Z, zi) => { if (Z.lapse) pick(zi, Z.lapse); });
     const cellsAt = []; for (const [cx, cz, rad] of spots) for (let x = -rad; x <= rad; x += 0.25) for (let z = -rad; z <= rad; z += 0.25) { const d = Math.hypot(x, z) / rad; if (d < 1 && R() < 0.9) cellsAt.push([Math.round((cx + x) * 4) / 4 + 0.125, Math.round((cz + z) * 4) / 4 + 0.125, 1 - d]); }
     const n = cellsAt.length, g = new THREE.PlaneGeometry(0.25, 0.25); g.rotateX(-Math.PI / 2);
     const aS = new Float32Array(n * 2); cellsAt.forEach((c, i) => { aS[i * 2] = R() * 100; aS[i * 2 + 1] = c[2]; });
@@ -535,9 +541,10 @@ export function makeCyber(scene, level, wet, world) {
     // and on land: the same grid on the ground past the playable edge, fading in over 6 m, so the gaps between blocks
     // read as "nothing is agreed out there" instead of black (cyberpunk_addendum.md #9)
     { const lm = mat.clone(); lm.uniforms = { uR: mat.uniforms.uR, uTime: mat.uniforms.uTime, uF: { value: new THREE.Vector2(0, 6) } }; C.mats.push(lm);
-      for (const [x0, x1, z0, z1] of [[-45, 95, -92.4, 25], [-20.3, 95, -130.3, -92.4], [40, 80, -136, -130.3]]) {   // land only: the sea has its own grid
+      const BB = level.bounds || { x0: -45, x1: 95, z0: -136, z1: 25 };
+      for (const [x0, x1, z0, z1] of (C1 ? [[-45, 95, -92.4, 25], [-20.3, 95, -130.3, -92.4], [40, 80, -136, -130.3]] : bare ? [] : [[BB.x0 + 20, BB.x1 - 20, BB.z0 + 30, BB.z1 - 30]])) {   // land only: the sea has its own grid
         const g = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), lm); g.rotation.x = -Math.PI / 2; g.position.set((x0 + x1) / 2, 0.004, (z0 + z1) / 2); g.renderOrder = 1; scene.add(g); if (level.noBatch) level.noBatch.push(g); } }
-    for (const [cx, cz, w, d] of [[-50, -170, 260, 200], [0, 65, 160, 80]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(cx, -1.07, cz); m.renderOrder = 2; scene.add(m); wet.hide.push(m); }
+    for (const [cx, cz, w, d] of (C1 ? [[-50, -170, 260, 200], [0, 65, 160, 80]] : bare || !WD.water ? [] : [[((level.bounds || {}).x0 + (level.bounds || {}).x1) / 2 || 0, ((level.bounds || {}).z0 + (level.bounds || {}).z1) / 2 || 0, 400, 400]])) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(cx, -1.07, cz); m.renderOrder = 2; scene.add(m); wet.hide.push(m); }
   }
 
 
@@ -553,7 +560,7 @@ export function makeCyber(scene, level, wet, world) {
     const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), MB = new THREE.Matrix4(), QA = new THREE.Quaternion();
     for (const sh of shops) {
       const zi = ZONES.findIndex(Z2 => Z2.rects.some(r => sh.p.x > r[0] - 2 && sh.p.x < r[1] + 2 && sh.p.z > r[2] - 2 && sh.p.z < r[3] + 2));
-      if (zi === 4) continue;
+      if (DARK(zi)) continue;
       const rose = sh.light.r > sh.light.b * 1.15 || PINK_ZONES.has(zi), a = rose ? PINK : CYAN, b = rose ? new THREE.Color(0xff7ab0) : CIVIC;
       const n = sh.n, ry = Math.atan2(n.x, n.z), t = 0.14;
       X.set(Math.cos(ry), 0, -Math.sin(ry)); Y.set(-n.x, 0, -n.z); Z.crossVectors(X, Y);
@@ -658,7 +665,7 @@ export function makeCyber(scene, level, wet, world) {
 
   // ---------------- 11. Census scanner arches at the checkpoints, and camera domes on Census walls
   {
-    const arches = [[31.3, -12.1, -6.9], [31.3, -81.6, -76.4]];     // just inside the plaza and the rail yard, where the side lanes come in (x, z0, z1)
+    const arches = C1 ? [[31.3, -12.1, -6.9], [31.3, -81.6, -76.4]] : bare ? [] : (WD.arches || []);     // just inside the plaza and the rail yard, where the side lanes come in (x, z0, z1)
     const hw = [], led = [];
     const curtMat = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uD: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: 'uniform float uD; varying vec2 vU; void main(){ vU = uv; vec3 p = position; p.x += uD * (1.0 - uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
@@ -715,7 +722,7 @@ export function makeCyber(scene, level, wet, world) {
   // ---------------- 18. maglev guide beam down the Tram Cut: a tram somewhere, every 8 s
   {
     const gs = [];
-    for (const [x0, z0, x1, z1] of [[47, -30.5, 47, -46.3], [8, -46.3, 49, -46.3]]) {
+    for (const [x0, z0, x1, z1] of (C1 ? [[47, -30.5, 47, -46.3], [8, -46.3, 49, -46.3]] : [])) {
       const len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);
       for (const [w, off, h, kind] of [[0.4, 0, 0.12, 0], [0.05, -0.23, 0.13, 1], [0.05, 0.23, 0.13, 1]]) {
         const g = new THREE.BoxGeometry(w, kind ? 0.02 : 0.06, len); g.rotateY(ry); g.translate((x0 + x1) / 2 + Math.cos(ry) * off, h, (z0 + z1) / 2 - Math.sin(ry) * off);
@@ -727,14 +734,14 @@ export function makeCyber(scene, level, wet, world) {
     const bm = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } },
       vertexShader: 'attribute float aD; attribute float aK; varying float vD; varying float vK; varying vec3 vN; void main(){ vD = aD; vK = aK; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform float uTime; varying float vD; varying float vK; varying vec3 vN; void main(){ if (vK < 0.5) { gl_FragColor = vec4(vec3(0.05, 0.055, 0.065) * (0.6 + 0.4 * vN.y), 1.0); return; } float head = mod(uTime * 30.0, 240.0); float p = smoothstep(2.5, 0.0, head - vD) * step(vD, head); gl_FragColor = vec4(vec3(0.1, 0.83, 0.9) * (0.6 + 2.6 * p), 1.0); }' });
-    C.mats.push(bm); scene.add(new THREE.Mesh(mergeGeometries(gs), bm));
+    C.mats.push(bm); if (gs.length) scene.add(new THREE.Mesh(mergeGeometries(gs), bm));
   }
 
   // ---------------- 15. blade signs: neon Cantor script on vertical blades, tilted up at the sky lanes (and the camera)
   {
     const bl = holoIM(16, 1.0, new THREE.PlaneGeometry(1, 1), buildBladeAtlas());
     const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), MB = new THREE.Matrix4(), QA = new THREE.Quaternion();
-    for (const zi of [0, 2, 3, 5]) {
+    for (const zi of (C1 ? [0, 2, 3, 5] : bare ? [] : ZONES.map((Z, k) => ['street', 'lane', 'plaza'].includes(Z.kind) && !Z.dark ? k : -1).filter(k => k >= 0))) {
       const cand = anchors.filter(a => a.zi === zi); const picked = [];
       for (let k = 0; k < 8 && picked.length < 3 && cand.length; k++) {
         const a = cand[Math.floor(R() * cand.length)];
