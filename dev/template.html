@@ -187,6 +187,23 @@ body.parlor #minimap, body.parlor #mmcap, body.parlor #place, body.parlor #dlg {
 /* ending */
 #fade { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; transition: opacity 1.2s; }
 #fade.on { opacity:1; }
+
+#choice { background: radial-gradient(ellipse at 50% 35%, #3a3e40 0%, #1a1c1e 55%, #08090a 100%); }
+#choice h1 { color:#e8e4dc; }
+.choicesub { color:#c8c4bc; font-size:14px; max-width:min(86vw,420px); text-align:center; line-height:1.45; margin:6px 0 22px; }
+.chnote { color:#a8a49c; font-size:12.5px; margin:6px 0 18px; text-align:center; max-width:min(80vw,380px); }
+#choice .go.dbz { background: linear-gradient(180deg, #e8e4dc, #b8b4ac); color:#111; box-shadow:none; }
+#finale { background: radial-gradient(ellipse at 50% 40%, #26282a 0%, #101112 55%, #050505 100%); justify-content:flex-start; padding-top:12vh; overflow-y:auto; }
+#finale.rem { background: radial-gradient(ellipse at 50% 40%, #2a1630 0%, #120a16 55%, #050305 100%); }
+#finale.commit { background: radial-gradient(ellipse at 50% 40%, #2a1a08 0%, #120c04 55%, #050302 100%); }
+#finlines { width: min(90vw, 440px); text-align:left; }
+.ml.narr span { font-style: italic; color:#d8d4cc; }
+#credits { text-align:center; color:#d8d4cc; margin-top:10px; }
+#credits h1 { font-size:30px; }
+.cr { margin:12px 0; font-size:14px; }
+.cr b { display:block; font-family:'Bebas Neue', Impact; letter-spacing:2.5px; font-size:12px; color:#a8a49c; }
+.cr.last { margin-top:26px; font-style:italic; color:#c9b8ff; }
+body.present #surgebtn, body.present #ultbtn, body.present #minimap, body.present #mmcap { display:none; }
 #moth { background: radial-gradient(ellipse at 50% 40%, #2a1608 0%, #120904 55%, #050302 100%); }
 .mothplace { font-family:'Bebas Neue', Impact; font-size:28px; letter-spacing:8px; color:#ffcf95; text-shadow:0 0 18px rgba(255,150,60,0.8); }
 #mothtally { min-height:22px; margin: 8px auto 16px; max-width: 340px; font-family:'Courier New', monospace; font-size:15px; letter-spacing:1px; color:#e8c9a0; word-break:break-all; }
@@ -260,6 +277,7 @@ body.parlor #minimap, body.parlor #mmcap, body.parlor #place, body.parlor #dlg {
   <button class="ghost" id="restartbtn">RESTART CHECKPOINT</button>
   <button class="ghost" id="mutebtn">SOUND: ON</button>
   <button class="ghost" id="musbtn">MUSIC: ON</button>
+  <button class="ghost" id="resbtn">RESOLUTION: AUTO</button>
   <button class="ghost" id="sndbtn">SOUND TEST</button>
 </div>
 
@@ -301,6 +319,32 @@ body.parlor #minimap, body.parlor #mmcap, body.parlor #place, body.parlor #dlg {
   <div id="armpts"></div>
   <div class="armskin"><div id="armlist"></div><div class="armtally" id="armtally"></div><div class="armmoth" id="armmoth"></div></div>
   <button class="go" id="armclose">BACK</button>
+</div>
+<div id="choice" class="screen hidden">
+  <div class="mothplace">THE CHAIR · NOW</div>
+  <h1>THE COUNT IS ONE</h1>
+  <div class="choicesub">Every record is in reach. Nobody is left to push back. Moth has the needle ready.</div>
+  <button class="go" id="ch_commit">COMMIT</button><div class="chnote">Seal Final Count. No one is ever lost again.</div>
+  <button class="go dbz" id="ch_dbz">DIVIDE BY ZERO</button><div class="chnote">Write everyone back, with the truth. Count yourself out.</div>
+  <button class="ghost hidden" id="ch_rem">LET REM</button><div class="chnote hidden" id="ch_remnote">REM holds more of you than you do. Let go.</div>
+</div>
+<div id="finale" class="screen hidden">
+  <div class="mothplace" id="fintitle">NOW</div>
+  <div id="finlines"></div>
+  <div id="credits" class="hidden">
+    <h1>OUTLIERS: OVERCLOCK</h1>
+    <div class="cr"><b>A GAME BY</b>Justin</div>
+    <div class="cr"><b>STORY · CODE · SCORE</b>Justin, with Claude</div>
+    <div class="cr"><b>THE SCORE</b>Written as code in F minor at 120 BPM (Faust synths, DawDreamer)</div>
+    <div class="cr"><b>SOUND</b>CC0 recordings from Freesound and OpenGameArt (docs/audio/CREDITS.md)</div>
+    <div class="cr"><b>CHARACTERS</b>Microsoft Rocketbox · Mixamo</div>
+    <div class="cr"><b>TEXTURES</b>Poly Haven (CC0)</div>
+    <div class="cr"><b>ENGINE</b>three.js · cannon-es</div>
+    <div class="cr last">For everyone the city stopped looking at.</div>
+  </div>
+  <div class="mothtap" id="fintap">TAP TO CONTINUE</div>
+  <button class="go hidden" id="finagain">AGAIN</button>
+  <button class="ghost hidden" id="finparlor">THE CHAIR</button>
 </div>
 <div id="fade"></div>
 <div id="moth" class="screen hidden">

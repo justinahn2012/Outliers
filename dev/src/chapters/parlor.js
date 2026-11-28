@@ -106,5 +106,6 @@ export const PARLOR = {
     7: [['moth', 'Four days to dawn. You keep saying that.'], ['moth', 'Rook\'s a good man. Good men are slow.']],
     8: [['moth', 'You wrote a dog back. I heard it barking.'], ['moth', 'That cost you something. I\'ll ink it.']],
     9: [['moth', 'It\'s stopped raining.'], ['moth', 'When you\'re ready. Not before.']],
+    10: [['moth', 'You chose.'], ['moth', 'Sit as long as you like. The door\'s open.'], ['moth', 'I\'ll keep the ink warm. In case.']],
   },
 };

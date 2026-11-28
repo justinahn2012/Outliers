@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { G, GRP, ALL, NO_HERO, TUNE, clamp, lerp, rand, damp } from './state.js';
-import { initAudio, sfx, setHum, setMasterMuted, setListener, setFreeze, setAmbience, sfxSlots, auditionSlot, sfxPickCode, audioStats, setMusic, musicReset, setTheme, musicSting, setMusicOn, musicOn, musicPreview, musicStats, setSilence } from './audio.js';
+import { initAudio, sfx, setHum, setMasterMuted, setListener, setFreeze, setAmbience, sfxSlots, auditionSlot, sfxPickCode, audioStats, setMusic, musicReset, setTheme, musicSting, setMusicOn, musicOn, musicPreview, musicStats, setSilence, setMusicAct } from './audio.js';
 import { FX } from './fx.js';
 import { Tether } from './fx.js';
 import { buildLevel, buildEnvironment, Wet, makeGate } from './level.js';
@@ -27,10 +27,11 @@ import { initInput, moveVector, input } from './input.js';
 import { loadAssets, A, makeCharacter, addRim } from './assets.js';
 import { Powers, Shock, Front, sharedHaloTexture as sharedHalo } from './powers.js';
 import { ZONES, GATES, zoneAt, rectOf } from './level.js';
-import { CHAPTER, NIGHT, goNight, NIGHT_LIST, nightOpen } from './chapters/index.js';
+import { CHAPTER, NIGHT, goNight, NIGHT_LIST, nightOpen, ENDINGS, fragTotalAll } from './chapters/index.js';
 import { waterSheet } from './kit3.js';
 const C1 = CHAPTER.num === 1;
 PROG.night = NIGHT;
+if (CHAPTER.final) document.body.classList.add('present');
 import { P as PROG, SKILLS, MAX_RANK, xpToNext, load as loadProgress, save as saveProgress, addXP, buy as buySkill, rank, stat, resetAll } from './progress.js';
 
 // ======================= renderer / scene =======================
@@ -130,16 +131,71 @@ canvas.addEventListener('webglcontextlost', (e) => {
   d.querySelector('button').onclick = () => location.reload();
   document.body.appendChild(d);
 });
+// ---- resolution: the scene renders at DPR x RS and is upscaled to the screen. The upscale is a 9-tap Catmull-Rom
+// filter followed by AMD FSR 1's RCAS sharpening (contrast-adaptive, so edges sharpen without ringing). In AUTO the
+// render scale follows the frame rate (55-100%); NATIVE renders at full DPR; PERF holds 67%.
+let RS = 1, resMode = 'auto';
+try { resMode = localStorage.getItem('outliers.res') || 'auto'; } catch (e) { /* private */ }
+if (resMode === 'perf') RS = 0.67;
+const UPSCALE = new THREE.ShaderMaterial({
+  uniforms: { tSrc: { value: null }, uSrc: { value: new THREE.Vector2(1, 1) }, uSharp: { value: 0.8 } }, depthTest: false, depthWrite: false, toneMapped: false,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D tSrc; uniform vec2 uSrc; uniform float uSharp; varying vec2 vUv;
+    vec3 T(vec2 p){ return texture2D(tSrc, p).rgb; }
+    vec3 catmull(vec2 uv){
+      vec2 p = uv * uSrc, t1 = floor(p - 0.5) + 0.5, f = p - t1;
+      vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+      vec2 w12 = w1 + w2, o12 = w2 / w12, c0 = (t1 - 1.0) / uSrc, c3 = (t1 + 2.0) / uSrc, c12 = (t1 + o12) / uSrc;
+      vec3 r = T(vec2(c0.x, c0.y)) * w0.x * w0.y + T(vec2(c12.x, c0.y)) * w12.x * w0.y + T(vec2(c3.x, c0.y)) * w3.x * w0.y
+             + T(vec2(c0.x, c12.y)) * w0.x * w12.y + T(c12) * w12.x * w12.y + T(vec2(c3.x, c12.y)) * w3.x * w12.y
+             + T(vec2(c0.x, c3.y)) * w0.x * w3.y + T(vec2(c12.x, c3.y)) * w12.x * w3.y + T(vec2(c3.x, c3.y)) * w3.x * w3.y;
+      return clamp(r, 0.0, 1.0);
+    }
+    void main(){
+      vec2 px = 1.0 / uSrc;
+      vec3 e = catmull(vUv), b = T(vUv - vec2(0.0, px.y)), d = T(vUv - vec2(px.x, 0.0)), f = T(vUv + vec2(px.x, 0.0)), h = T(vUv + vec2(0.0, px.y));
+      vec3 mn4 = min(min(b, d), min(f, h)), mx4 = max(max(b, d), max(f, h));
+      vec3 hitMin = mn4 / (4.0 * max(mx4, vec3(1e-4))), hitMax = (1.0 - mx4) / min(4.0 * mn4 - 4.0, vec3(-1e-4));
+      vec3 l3 = max(-hitMin, hitMax);
+      float lobe = max(-0.1875, min(max(l3.r, max(l3.g, l3.b)), 0.0)) * uSharp;
+      gl_FragColor = vec4((lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0), 1.0);
+    }`,
+});
+const upQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), UPSCALE); upQuad.frustumCulled = false;
+const upScene = new THREE.Scene(); upScene.add(upQuad); const upCam = new THREE.Camera();
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   G.W = w; G.H = h;
+  const E = DPR * RS; G.renderScale = RS;
   renderer.setPixelRatio(DPR); renderer.setSize(w, h, false);
-  composer.setPixelRatio(DPR); composer.setSize(w, h);
-  bloom.resolution.set(w * DPR / 2, h * DPR / 2);
-  grade.uniforms.uRes.value.set(w * DPR, h * DPR); grade.uniforms.uAspect.value = w / h;
-  wet.resize(w * DPR, h * DPR);
+  composer.renderToScreen = RS > 0.995;
+  composer.setPixelRatio(E); composer.setSize(w, h);
+  bloom.resolution.set(w * E / 2, h * E / 2);
+  grade.uniforms.uRes.value.set(w * E, h * E); grade.uniforms.uAspect.value = w / h;
+  wet.resize(w * E, h * E);
+  UPSCALE.uniforms.uSrc.value.set(Math.floor(w * E), Math.floor(h * E));
   camera.aspect = w / h; camera.fov = w / h < 1 ? 54 : 44; camera.updateProjectionMatrix();
-  FX.setScale && FX.add && FX.setScale(h * DPR / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
+  FX.setScale && FX.add && FX.setScale(h * E / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
+}
+function presentFrame() {
+  if (composer.renderToScreen) return;
+  UPSCALE.uniforms.tSrc.value = composer.readBuffer.texture;
+  renderer.setRenderTarget(null); renderer.render(upScene, upCam);
+}
+const DYN = { t: 0, n: 0, cool: 0 };
+function updateDynRes(rdt) {
+  if (resMode !== 'auto' || G.mode !== 'play') { DYN.t = 0; DYN.n = 0; return; }
+  DYN.t += rdt; DYN.n++; DYN.cool -= rdt;
+  if (DYN.t < 1.5) return;
+  const fps = DYN.n / DYN.t; DYN.t = 0; DYN.n = 0;
+  let next = RS;
+  if (fps < 46) next = Math.max(0.55, RS - (fps < 34 ? 0.15 : 0.08));
+  else if (fps > 57.5 && DYN.cool <= 0) next = Math.min(1, RS + 0.05);
+  if (Math.abs(next - RS) > 0.01) { if (next > RS) DYN.cool = 4; RS = Math.round(next * 100) / 100; resize(); }
+}
+function setResMode(m) {
+  resMode = m; try { localStorage.setItem('outliers.res', m); } catch (e) { /* private */ }
+  RS = m === 'native' ? 1 : m === 'perf' ? 0.67 : RS; resize();
 }
 
 // ======================= physics =======================
@@ -206,7 +262,7 @@ async function boot() {
     G.batchStats = staticBatch(scene, { exclude: nb });
   }
   // memory drift (STORY §8): what she hasn't looked at lately comes back slightly wrong
-  G.drift = makeDrift(); G.drift.add(level.facade.drift); G.drift.add(cyber.drift); G.drift.add(level.drift);
+  G.drift = makeDrift(); if (!CHAPTER.noDrift) { G.drift.add(level.facade.drift); G.drift.add(cyber.drift); G.drift.add(level.drift); }
   // Upright characters are velocity-driven with locked rotation; cannon's friction would pin them in place,
   // so they get a frictionless material. Ragdolls drop the material and use normal friction.
   world.addContactMaterial(new CANNON.ContactMaterial(G.charMat, G.groundMat, { friction: 0, restitution: 0 }));
@@ -2180,6 +2236,8 @@ function enterZone(i) {
   DLG.q = DLG.q.filter(l => l.keep);   // stale lines from the last area are dropped; the route explanation from its clear is kept
   sayList(ZD(i).enter);
   zoneBreak = 2.2;
+  if (CHAPTER.silent) setSilence(true);
+  setMusicAct(CHAPTER.act || 1);
 }
 function startNextStep() {
   const Z = ZD(G.zone);
@@ -2245,13 +2303,13 @@ function updateHold(dt, S, M) {
 }
 function zoneCleared() {
   const i = G.zone; G.zState = 'clear'; G.mission = null;
-  banner(i < OPENABLE ? 'CORDON LAPSED' : 'SWEEP TERMINATED', ZD(i).next, 2.0);
+  const cb = ZD(i).clearBanner ?? (i < OPENABLE ? 'CORDON LAPSED' : 'SWEEP TERMINATED'); if (cb) banner(cb, ZD(i).next, 2.0);
   sayList(ZD(i).clear, true); musicSting('clear');
   if (ZD(i).onClear) { PROG.items[ZD(i).onClear] = true; saveProgress(); }
   hero.hp = Math.min(hero.maxHp, hero.hp + 35);
   gainXP(80);
   for (const st of ZD(i).steps) if (st.seal != null && level.gates[st.seal] && !level.gates[st.seal].open) openGate(st.seal);   // the lockdown lapses with the zone
-  if (i < OPENABLE) { openGate(i); G.unlocked = i + 1; const P = level.gates[i].pos; setObjective(ZD(i).next, P, ZONES[i + 1].name); ensureZoneProps(i + 1); }
+  if (i < OPENABLE) { if (level.gates[i]) openGate(i); G.unlocked = i + 1; const st = ZONES[i + 1].start, P = level.gates[i] ? level.gates[i].pos : new THREE.Vector3(st[0], 0, st[1]); setObjective(ZD(i).next, P, ZONES[i + 1].name); ensureZoneProps(i + 1); }
   else {
     // the sweep is over: every checkpoint left in the district loses its count
     setObjective(ZD(i).next, level.exit || level.mothDoor, C1 ? "MOTH'S DOOR" : ZD(i).next);
@@ -2438,7 +2496,7 @@ function updateWaves(dt) {
     ui.left.textContent = G.objective ? '▸ ' + G.objective.text : '';
     const nx = G.zone + 1;
     if (nx < ZONES.length && zoneAt(hp.x, hp.z) === nx) enterZone(nx);
-    else if (nx >= ZONES.length) { const ex = level.exit || level.mothDoor; if (ex && Math.hypot(hp.x - ex.x, hp.z - ex.z) < 1.9) startEnding(); }
+    else if (nx >= ZONES.length) { const ex = level.exit || level.mothDoor; if (ex && Math.hypot(hp.x - ex.x, hp.z - ex.z) < 1.9) { if (CHAPTER.final) showChoice(); else startEnding(); } }
   }
 }
 function missionText(S, M) {
@@ -2819,6 +2877,47 @@ function updateDialogue(rdt) {
 function clearDialogue() { DLG.q.length = 0; DLG.cur = null; ui.dlg.classList.remove('show'); }
 
 // ======================= ending: below Pier 9 =======================
+// ======================= the chair (night 10): the choice and the three endings =======================
+function remUnlocked() {
+  const got = (PROG.frags || []).length, total = fragTotalAll(), evicted = Math.max(0, (PROG.marks || 41) - (PROG.runs || 41));
+  return (total - got) + evicted * 2 > got;      // REM holds what she missed and what the heat took
+}
+function showChoice() {
+  if (G.mode === 'choice') return;
+  G.mode = 'choice'; setObjective(null); clearDialogue();
+  $('fade').classList.add('on');
+  setTimeout(() => {
+    $('choice').classList.remove('hidden');
+    const rem = remUnlocked(); $('ch_rem').classList.toggle('hidden', !rem); $('ch_remnote').classList.toggle('hidden', !rem);
+  }, 1300);
+}
+function playFinale(key) {
+  const E = ENDINGS[key]; if (!E) return;
+  sfx.ui(); $('choice').classList.add('hidden');
+  PROG.ended = key; PROG.nights[10] = { done: true, at: Date.now(), ending: key }; saveProgress();
+  if (key === 'rem') { G.rainStopped = false; ambience(G.zone); }
+  const el = $('finale'), box = $('finlines'); el.className = 'screen ' + key; box.innerHTML = ''; $('fintitle').textContent = E.title;
+  $('credits').classList.add('hidden'); $('finagain').classList.add('hidden'); $('finparlor').classList.add('hidden'); $('fintap').classList.remove('hidden');
+  let i = 0;
+  const next = () => {
+    if (i >= E.lines.length) {
+      el.onclick = null; $('fintap').classList.add('hidden');
+      setSilence(false); setTheme(true);
+      $('credits').classList.remove('hidden'); $('finagain').classList.remove('hidden'); $('finparlor').classList.remove('hidden');
+      return;
+    }
+    const [w, t] = E.lines[i++];
+    const d = document.createElement('div'); d.className = 'ml ' + w; d.innerHTML = `<b>${w === 'narr' ? '' : (WHO[w] || '')}</b><span>${t}</span>`; box.appendChild(d);
+    requestAnimationFrame(() => d.classList.add('in'));
+  };
+  el.onclick = next; next();
+}
+$('ch_commit').addEventListener('click', () => playFinale('commit'));
+$('ch_dbz').addEventListener('click', () => playFinale('dbz'));
+$('ch_rem').addEventListener('click', () => playFinale('rem'));
+$('finagain').addEventListener('click', (ev) => { ev.stopPropagation(); sfx.ui(); resetAll(); try { localStorage.removeItem('outliers.night'); } catch (e) { /* */ } goNight(1); });
+$('finparlor').addEventListener('click', (ev) => { ev.stopPropagation(); sfx.ui(); goNight(0); });
+
 function startEnding() {
   G.mode = 'ending'; setObjective(null); clearDialogue();
   for (const h of [...G.holds.values()]) { endHold(h); dropObj(h.obj); }
@@ -3078,6 +3177,9 @@ function renderSoundTest() {
   $('sndcode').textContent = 'PICKS: ' + sfxPickCode();
 }
 $('musbtn').textContent = musicOn() ? 'MUSIC: ON' : 'MUSIC: OFF';
+const RES_LABEL = { auto: 'RESOLUTION: AUTO', native: 'RESOLUTION: NATIVE', perf: 'RESOLUTION: PERFORMANCE' };
+$('resbtn').textContent = RES_LABEL[resMode] || RES_LABEL.auto;
+$('resbtn').addEventListener('click', (e) => { const order = ['auto', 'native', 'perf'], m = order[(order.indexOf(resMode) + 1) % 3]; setResMode(m); e.target.textContent = RES_LABEL[m]; sfx.ui(); });
 $('musbtn').addEventListener('click', (e) => { initAudio(); setMusicOn(!musicOn()); e.target.textContent = musicOn() ? 'MUSIC: ON' : 'MUSIC: OFF'; });
 $('sndbtn').addEventListener('click', () => { initAudio(); sfx.ui(); renderSoundTest(); $('sndtest').classList.remove('hidden'); });
 $('sndclose').addEventListener('click', () => { sfx.ui(); $('sndtest').classList.add('hidden'); });
@@ -3087,7 +3189,7 @@ $('startbtn').addEventListener('click', () => { initAudio(); sfx.ui(); $('title'
 
 // ======================= Moth's parlor (night 0) and the chart =======================
 const PARLOR_CAM = [0.3, 8.6, 11.6, 0.2, 1.0, -1.6];
-function lastDone() { let m = 0; for (let k = 1; k <= 9; k++) if (PROG.nights[k] && PROG.nights[k].done) m = k; return m; }
+function lastDone() { let m = 0; for (let k = 1; k <= 10; k++) if (PROG.nights[k] && PROG.nights[k].done) m = k; return m; }
 let parlorTalkI = 0;
 function enterParlor() {
   G.mode = 'parlor'; G.camOverride = PARLOR_CAM; G.zone = 0; document.body.classList.add('parlor');
@@ -3236,9 +3338,10 @@ function frame(now) {
   fpsAcc += Math.min(rawDt, 0.5); fpsN++;
   if (fpsAcc > 1) {
     const fps = fpsN / fpsAcc; ui.fps.textContent = Math.round(fps) + ' fps' + (G.lastErr ? ' · ' + G.lastErr : '');
-    if (fps < 42 && G.mode !== 'title') { slowFrames++; if (slowFrames >= 2) { if (wet.enabled && DPR <= 1.6) wet.enabled = false; else if (DPR > 1) { DPR = Math.max(1, DPR - 0.25); resize(); } slowFrames = 0; } } else slowFrames = 0;
+    if (resMode !== 'native' && fps < 30 && RS <= 0.56 && G.mode === 'play' && wet.enabled) { slowFrames++; if (slowFrames >= 3) { wet.enabled = false; slowFrames = 0; } } else slowFrames = 0;
     fpsAcc = 0; fpsN = 0;
   }
+  updateDynRes(Math.min(rawDt, 0.5));
   let ts = 1;
   if (G.paused) ts = 0;
   else if (G.hitStopT > 0) { G.hitStopT -= rdt; ts = 0.05; }
@@ -3249,7 +3352,7 @@ function frame(now) {
 
   try { stepGame(dt, rdt); } catch (err) { reportError(err); }
   try { renderFrame(dt, rdt); } catch (err) { reportError(err); }
-  try { G.bloomKick = Math.max(0, (G.bloomKick || 0) - rdt * 2.2); bloom.strength = 0.55 + Math.min(0.45, G.bloomKick); Shock.update(rdt, grade.uniforms, camera, G.W, G.H); grade.uniforms.uTime.value = G.rt % 100; G.glitch = Math.max(0, (G.glitch || 0) - rdt * 2.4); grade.uniforms.uGlitch.value = Math.min(1, G.glitch); G.freeze = G.freeze || 0; G.freezeV = (G.freezeV || 0) + (G.freeze - (G.freezeV || 0)) * Math.min(1, rdt * 9); grade.uniforms.uFreeze.value = G.freezeV; renderer.info.reset(); wet.render(renderer, scene, camera); G.wetCalls = renderer.info.render.calls; composer.render(); G.rinfo = [renderer.info.render.calls, renderer.info.render.triangles, G.wetCalls]; } catch (err) { reportError(err); }
+  try { G.bloomKick = Math.max(0, (G.bloomKick || 0) - rdt * 2.2); bloom.strength = 0.55 + Math.min(0.45, G.bloomKick); Shock.update(rdt, grade.uniforms, camera, G.W, G.H); grade.uniforms.uTime.value = G.rt % 100; G.glitch = Math.max(0, (G.glitch || 0) - rdt * 2.4); grade.uniforms.uGlitch.value = Math.min(1, G.glitch); G.freeze = G.freeze || 0; G.freezeV = (G.freezeV || 0) + (G.freeze - (G.freezeV || 0)) * Math.min(1, rdt * 9); grade.uniforms.uFreeze.value = G.freezeV; renderer.info.reset(); wet.render(renderer, scene, camera); G.wetCalls = renderer.info.render.calls; composer.render(); presentFrame(); G.rinfo = [renderer.info.render.calls, renderer.info.render.triangles, G.wetCalls]; } catch (err) { reportError(err); }
   const _t2 = performance.now();
   PERF.js = PERF.js * 0.9 + (_t2 - _t0) * 0.1; PERF.rdt = rdt;
 }

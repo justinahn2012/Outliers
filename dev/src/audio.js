@@ -250,8 +250,8 @@ export function setFreeze(k) {
   ambLP.frequency.setTargetAtTime(18000 * Math.pow(0.025, k), t, 0.05);
   for (const n of ['rain', 'city', 'water']) if (LOOPS[n]) LOOPS[n].s.playbackRate.setTargetAtTime(1 - 0.55 * k, t, 0.08);
   // the score hangs too: tape-slow and dull, all stems at the same rate so they stay on the grid
-  musLP.frequency.setTargetAtTime(20000 * Math.pow(0.04, k), t, 0.06);
-  for (const n of LAYER) if (MS[n]) MS[n].s.playbackRate.setTargetAtTime(1 - 0.3 * k, t, 0.12);
+  musLP.frequency.setTargetAtTime(actLP * Math.pow(0.04, k), t, 0.06);
+  for (const n of LAYER) if (MS[n]) MS[n].s.playbackRate.setTargetAtTime(actRate * (1 - 0.3 * k), t, 0.12);
 }
 let humLevel = 0;
 export function setHum(level, heavy) {
@@ -367,15 +367,31 @@ async function loadMusic() {
   }
   mState = 2;
 }
+// per act the same score is heard differently: Act 2 (her memory) a semitone down, dull and wowing like old tape;
+// Act 3 (the replay) a semitone up and harder. All stems share one rate so they stay on the grid.
+let actRate = 1, actLP = 20000, actWow = 0, wowOsc = null, wowGain = null;
+const ACTS = { 1: [1, 20000, 0], 2: [0.9439, 7000, 0.006], 3: [1.0595, 20000, 0], 4: [1, 20000, 0] };
+export function setMusicAct(a) {
+  const [r, lp, w] = ACTS[a] || ACTS[1]; actRate = r; actLP = lp; actWow = w;
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  if (!wowOsc) { wowOsc = ctx.createOscillator(); wowOsc.frequency.value = 0.55; wowGain = ctx.createGain(); wowGain.gain.value = 0; wowOsc.connect(wowGain); wowOsc.start(); }
+  wowGain.gain.setTargetAtTime(actWow * actRate, t, 0.3);
+  musLP.frequency.setTargetAtTime(actLP * Math.pow(0.04, freezeK), t, 0.3);
+  for (const n of LAYER) if (MS[n]) MS[n].s.playbackRate.setTargetAtTime(actRate * (1 - 0.3 * freezeK), t, 0.3);
+}
 function startLayers() {
   if (MS.bed || !LAYER.every(n => MBUF[n])) return;
+  if (!wowOsc) { wowOsc = ctx.createOscillator(); wowOsc.frequency.value = 0.55; wowGain = ctx.createGain(); wowGain.gain.value = actWow * actRate; wowOsc.connect(wowGain); wowOsc.start(); }
   const t = ctx.currentTime + 0.15;
   for (const n of LAYER) {
     const m = MBUF[n], s = ctx.createBufferSource();
     s.buffer = m.b; s.loop = true; s.loopStart = m.st; s.loopEnd = Math.min(m.b.duration, m.st + MUSIC.files[n].n / 44100);
     const g = ctx.createGain(); g.gain.value = 0; s.connect(g); g.connect(musBus);
+    s.playbackRate.value = actRate; if (wowGain) wowGain.connect(s.playbackRate);
     s.start(t, m.st); MS[n] = { s, g }; MT[n] = 0;
   }
+  musLP.frequency.value = actLP;
   applyLevel();
 }
 function applyLevel() {

@@ -13,9 +13,11 @@ import { CH6 } from './ch6.js';
 import { CH7 } from './ch7.js';
 import { CH8 } from './ch8.js';
 import { CH9 } from './ch9.js';
+import { PRESENT, ENDINGS } from './present.js';
+export { ENDINGS };
 import { PARLOR } from './parlor.js';
 
-export const NIGHTS = { 0: PARLOR, 1: CH1, 2: CH2, 3: CH3, 4: CH4, 5: CH5, 6: CH6, 7: CH7, 8: CH8, 9: CH9 };
+export const NIGHTS = { 0: PARLOR, 1: CH1, 2: CH2, 3: CH3, 4: CH4, 5: CH5, 6: CH6, 7: CH7, 8: CH8, 9: CH9, 10: PRESENT };
 export const NIGHT_LIST = [
   { n: 1, act: 1, title: 'HARROW ST & PIER 9', at: [0.44, 0.6], line: 'The count sweep. The door you fixed. The way to Moth\'s.' },
   { n: 2, act: 1, title: 'THE DEPOSITORY', at: [0.2, 0.47], line: 'The city\'s last paper, the night they pulped it.' },
@@ -51,3 +53,6 @@ export function nightOpen(k, nights) {
 }
 // go to another night: the scene is rebuilt from scratch on reload (the packs come from the cache)
 export function goNight(k) { try { localStorage.setItem('outliers.night', String(k)); sessionStorage.setItem('outliers.go', '1'); } catch (e) { /* ignore */ } location.reload(); }
+
+// every memory fragment in the replays (for LET REM: does REM end the game holding more of her than she does?)
+export function fragTotalAll() { let n = 0; for (let k = 1; k <= 9; k++) if (NIGHTS[k]) n += NIGHTS[k].zones.reduce((a, Z) => a + (Z.frags ? Z.frags.length : 0), 0); return n; }
