@@ -16,7 +16,7 @@ let PINK_ZONES = new Set([3]);               // the market (later nights: zone.p
 let s0 = 777; const R = () => { s0 = (s0 * 16807) % 2147483647; return (s0 - 1) / 2147483646; };
 
 // ------------------------------------------------------------------ the Consensus atlas (R mask tinted colA, G mask tinted colB)
-const PLATES = [
+let PLATES = [
   'HARROW ST · BLK 14 · COUNT 2,114', 'CHECKPOINT PLAZA · BLK 9 · COUNT 3,806', 'TRAM CUT · LINE 3 · BLK 11', 'PIER 9 MARKET · STALLS 1-40',
   'COLD STORAGE 4 · NO RECORD', 'GUT LANE · BLK 22 · COUNT 611', 'RAIL YARD · SIDING 2 · CENSUS GROUND', 'CONTAINER YARD · BAY C',
   'PIER 9 · QUAY 3', 'FERRY PIER · HALDEN LINE · SUSPENDED',
@@ -213,6 +213,7 @@ export function makeCyber(scene, level, wet, world, CH) {
   const walls = (world ? world.bodies : []).filter(b => b.mass === 0 && b.shapes[0] && b.shapes[0].halfExtents && b.shapes[0].halfExtents.y >= 1.2)
     .map(b => { const h = b.shapes[0].halfExtents; return [b.position.x - h.x, b.position.x + h.x, b.position.z - h.z, b.position.z + h.z]; });
   const wallAt = (x, z, pad = 0.45) => walls.find(w => x > w[0] - pad && x < w[1] + pad && z > w[2] - pad && z < w[3] + pad);
+  if (!C1) PLATES = ZONES.slice(0, 10).map((Z, i) => Z.plate || `${Z.name} · ${Z.census ? 'CENSUS GROUND' : Z.indoor ? 'NO RECORD' : 'BLK ' + (7 + i * 4)}`);
   const atlas = buildAtlas();
   const holoMat = (gain, tex = atlas) => { const m = new THREE.ShaderMaterial({ uniforms: { tAtlas: { value: tex }, uTime: { value: 0 }, uHero: { value: new THREE.Vector3() }, uGain: { value: gain } }, vertexShader: HOLO_VS, fragmentShader: HOLO_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); C.mats.push(m); return m; };
   const holoIM = (n, gain, geo = new THREE.PlaneGeometry(1, 1), tex = atlas) => {
@@ -300,7 +301,7 @@ export function makeCyber(scene, level, wet, world, CH) {
   {
     const floor = holoIM(40, 0.34);
     ZONES.forEach((Z, zi) => {
-      if (DARK(zi)) return;
+      if (DARK(zi) || (!C1 && (Z.indoor || Z.kind === 'hall'))) return;
       const r = Z.rects[Z.rects.length - 1], cx = (r[0] + r[1]) / 2, cz = (r[2] + r[3]) / 2, w = r[1] - r[0], d = r[3] - r[2];
       const census = CENSUS_ZONES.has(zi), a = census ? AMBER : CIVIC, b = census ? new THREE.Color(0xffd9a0) : zoneCol(zi);
       // the plate lies across the street, readable from the camera (south)
@@ -335,6 +336,8 @@ export function makeCyber(scene, level, wet, world, CH) {
       const w = rf.x1 - rf.x0, d = rf.z1 - rf.z0; if (w * d < 30) continue;
       // a roof just south of a lane is what fills the bottom of the phone frame there: always give it a row of panels on its lane side
       const lane = allRects.find(r => Math.abs(r.z1 - rf.z0) < 1.5 && Math.min(r.x1, rf.x1) - Math.max(r.x0, rf.x0) > 4);
+      const INDOOR = (zi) => !C1 && ZONES[zi] && (ZONES[zi].kind === 'hall' || ZONES[zi].kind === 'room' || ZONES[zi].indoor);
+      if (lane && INDOOR(lane.zi)) continue;   // never stand a billboard between the camera and a room
       if (lane && d > 4) {
         const x0 = Math.max(lane.x0, rf.x0) + 1, x1 = Math.min(lane.x1, rf.x1) - 1, n = Math.max(1, Math.round((x1 - x0) / 11));
         for (let k = 0; k < n; k++) { const bw = R() < 0.5 ? 4.2 : 3.0; panel(rf, x0 + (k + 0.5) / n * (x1 - x0) + (R() - 0.5) * 2, rf.z0 + 2.2 + R() * 0.8, bw, bw * 0.58); }

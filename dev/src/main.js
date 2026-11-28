@@ -2191,8 +2191,8 @@ const SEARCH = [];
 function startSearch(S) {
   clearSearch();
   for (const [x, z, text] of S.spots) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 6, 18, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.4, 1.0), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    m.geometry.translate(0, 3, 0); m.position.set(x, 0, z); scene.add(m);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 3.2, 18, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.4, 1.0), transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.geometry.translate(0, 1.6, 0); m.position.set(x, 0, z); scene.add(m);
     SEARCH.push({ x, z, text, t: 0, done: false, m });
   }
 }
@@ -2202,7 +2202,7 @@ function updateSearch(dt) {
   const hp = heroCenter();
   for (const q of SEARCH) {
     if (q.done) continue;
-    q.m.material.opacity = 0.16 + Math.sin(G.rt * 3 + q.x) * 0.06;
+    q.m.material.opacity = 0.1 + Math.sin(G.rt * 3 + q.x) * 0.04;
     if (Math.random() < dt * 1.2) FX.rings.spawn(q.x, 0.06, q.z, 0.2, 1.6, 0.8, 0xffe8c0, 0.7);
     const d = Math.hypot(hp.x - q.x, hp.z - q.z);
     if (d < 1.8) { q.t += dt; if ((q.tick = (q.tick || 0) - dt) <= 0) { q.tick = 0.35; num(_v2.set(q.x, 2.1, q.z), `READING ${Math.min(100, Math.round(q.t / 1.4 * 100))}%`, 'psi', 0.7); } }
@@ -2522,13 +2522,14 @@ function spawnNPCs() {
   for (const N of level.npcs || []) {
     if (N.need && !(PROG.nights[N.need] && PROG.nights[N.need].done)) continue;
     const look = NPC_LOOK[N.who] || NPC_LOOK.uncounted, fem = N.f ?? (look[0] ? look[0] === 'f' : (k % 2 === 1)), pre = fem ? 'f' : 'm';
-    const c = makeCharacter(fem ? 'civ_f' : 'civ_m', { idle: N.pose === 'crouch' ? `${pre}_crouch_idle` : `${pre}_idle_neutral_01` });
+    const c = N.model ? makeCharacter(N.model, N.clips || { idle: 'aud_idle' }) : makeCharacter(fem ? 'civ_f' : 'civ_m', { idle: N.pose === 'crouch' ? `${pre}_crouch_idle` : `${pre}_idle_neutral_01` });
+    if (N.model) c.obj.scale.setScalar(N.scale || 1);
     const tint = N.tint || look[1];
-    for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint));
+    if (!N.model) for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint));
     c.obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    const root = new THREE.Group(); root.add(c.obj); root.position.set(N.x, 0, N.z); root.rotation.y = N.ry || 0; scene.add(root);
+    const root = new THREE.Group(); root.add(c.obj); root.position.set(N.x, N.y || 0, N.z); root.rotation.y = N.ry || 0; scene.add(root);
     if (c.actions.idle) c.actions.idle.time = Math.random() * 3;
-    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: GRP.STATIC, collisionFilterMask: ALL }); b.addShape(new CANNON.Cylinder(0.32, 0.32, 1.8, 8)); b.position.set(N.x, 0.9, N.z); world.addBody(b);
+    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: GRP.STATIC, collisionFilterMask: ALL }); b.addShape(new CANNON.Cylinder(0.32, 0.32, 1.8, 8)); b.position.set(N.x, 0.9 + (N.y || 0), N.z); world.addBody(b);
     NPCS.push({ ...N, c, root, body: b }); k++;
   }
 }

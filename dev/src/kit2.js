@@ -148,6 +148,6 @@ export function countBoard(C, H, x, y, z, ry, w, h, getText) {
   draw();
   const prev = C.L.updateExtra; let acc = 0;
   C.L.updateExtra = (dt, center) => { if (prev) prev(dt, center); acc += dt; if (acc > 0.25) { acc = 0; draw(); } };
-  C.addSpot(x + Math.sin(ry) * 3, y - h / 2, z + Math.cos(ry) * 3, 0xff9a1a, 14, 14, 2);
+  C.addSpot(x + Math.sin(ry) * 5, y - h / 2, z + Math.cos(ry) * 5, 0xff9a1a, 6, 14, 2);
   return m;
 }

@@ -6,9 +6,10 @@ import { CHAPTER as CH1 } from '../chapter1.js';
 import { ZONES, GATES } from '../level.js';
 import { ZONE_PROPS } from '../props.js';
 import { CH2 } from './ch2.js';
+import { CH3 } from './ch3.js';
 import { PARLOR } from './parlor.js';
 
-export const NIGHTS = { 0: PARLOR, 1: CH1, 2: CH2 };
+export const NIGHTS = { 0: PARLOR, 1: CH1, 2: CH2, 3: CH3 };
 export const NIGHT_LIST = [
   { n: 1, act: 1, title: 'HARROW ST & PIER 9', at: [0.44, 0.6], line: 'The count sweep. The door you fixed. The way to Moth\'s.' },
   { n: 2, act: 1, title: 'THE DEPOSITORY', at: [0.2, 0.47], line: 'The city\'s last paper, the night they pulped it.' },
