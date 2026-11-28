@@ -213,7 +213,7 @@ export function dust(C, H, rects, n = 160) {
   const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.35})`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
   const tex = new THREE.CanvasTexture(cv);
-  const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x9a968e, roughness: 1, transparent: true, opacity: 0.42, alphaMap: tex, depthWrite: false }), n);
+  const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x7c786f, roughness: 1, transparent: true, opacity: 0.24, alphaMap: tex, depthWrite: false }), n);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3();
   for (let i = 0; i < n; i++) { const r = rects[i % rects.length]; M.compose(P.set(r[0] + Math.random() * (r[1] - r[0]), 0.015 + i * 0.00002, r[2] + Math.random() * (r[3] - r[2])), Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28), S.set(0.8 + Math.random() * 2.4, 1, 0.5 + Math.random() * 1.4)); im.setMatrixAt(i, M); }
   im.receiveShadow = true; C.scene.add(im); C.L.noBatch.push(im);

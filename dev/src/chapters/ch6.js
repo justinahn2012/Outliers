@@ -33,7 +33,7 @@ const world = {
   exit: [44, -142],
   water: true,
   build(C, H) {
-    bigSign(C, H, 'HALDEN INSTITUTE', '#d8f2ff', 0, 8.4, -65.6, 0, 10, 1.4, 'FOR THE CITY · FOR EVERYONE · EST. 2050');
+    bigSign(C, H, 'HALDEN INSTITUTE', '#d8f2ff', 0, 8.4, -65.6, 0, 10, 1.4, 'FOR THE CITY · FOR EVERYONE · EST. 2056');
     plaque(C, H, 'HALDEN CHARTER · ARRIVALS', 0, 2.6, 25.6, Math.PI, 5, 0.8, '#d8f2ff', '#0e1418');
     floodMast(C, H, -8.8, -18, 10, 0xd8f2ff, 0.4); floodMast(C, H, 8.8, 10, 10, 0xd8f2ff, -2.6);
     // the lawn: white paths and clipped hedges (low boxes), cold lamps

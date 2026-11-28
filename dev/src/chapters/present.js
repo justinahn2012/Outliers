@@ -11,7 +11,7 @@ const DAWN = ['#a8b0b4', 0.9, 0.75, '#7a8286', 0.012, 1.05, 0.0, 4, 0.05];
 const world = {
   seed: 1061, dry: true, empty: true, water: true, waterCol: 0x0a1418,
   zones: [
-    { id: 'steps', name: 'MOTH\'S STEPS', kind: 'street', rects: [[-7, 7, -10, 14]], start: [0, 11], h: [6, 10], atmo: DAWN, cables: false, props: [] },
+    { id: 'steps', name: 'MOTH\'S STEPS', kind: 'street', rects: [[-7, 7, -10, 14]], start: [0, 6], h: [6, 10], atmo: DAWN, cables: false, props: [] },
     { id: 'pier', name: 'THE FERRY PIER', kind: 'pier', rects: [[-4, 4, -64, -10, { openW: true, openE: true }]], start: [0, -12], atmo: DAWN, props: [] },
     { id: 'docks', name: 'PIER 9 DOCKS', kind: 'pier', rects: [[4, 14, -60, -52, { name: 'THE QUAY' }], [14, 46, -76, -44, { openN: true }]], start: [8, -56], h: [5, 8], atmo: DAWN, props: [] },
     { id: 'street', name: 'EXCHANGE STREET', kind: 'street', rects: [[24, 34, -128, -76]], start: [29, -79], h: [10, 18], atmo: DAWN, cables: false, props: [] },
@@ -21,10 +21,10 @@ const world = {
   exit: [29, -154],
   build(C, H) {
     const R = [[-7, 7, -10, 14], [-4, 4, -64, -10], [14, 46, -76, -44], [24, 34, -128, -76], [12, 46, -162, -128]];
-    dust(C, H, R, 260);
+    dust(C, H, R, 130);
     // the ferry pier runs out past the harbour wall into the real Sound; Dash sits at the end, feet in the water
     figure(C, H, 'dash', 0, -63.2, Math.PI, { pose: 'crouch' });
-    figure(C, H, 'moth', -3.2, 12.4, 0.3);
+    figure(C, H, 'moth', -3.2, 8.4, 0.3);
     plaque(C, H, 'FERRY PIER · HALDEN LINE', 0, 2.4, -9.6, 0, 4, 0.7, '#b8b4aa', '#2a2826');
     // the old basin: the agreed sea is gone, the Tidelines stand in the mud beyond the quay
     for (let k = 0; k < 6; k++) tideHouse(C, H, 18 + k * 5.6, -82, 0, 4460 + k, false);

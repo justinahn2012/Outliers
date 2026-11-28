@@ -10,10 +10,10 @@ The whole game: **Moth's parlor** (the hub, below Pier 9) and a chart of Cantor 
 
 Chapter 1 runs about 45–60 minutes, later chapters 20–30. Checkpoints per area, XP and levels, a skill tree inked on her arm, memory fragments in every area; progress saves on the device. Chapter map and scripts: [`docs/story/CHAPTERS.md`](docs/story/CHAPTERS.md); engineering plan and log: [`docs/GAME_PLAN.md`](docs/GAME_PLAN.md).
 
-**Play:** open `index.html` (it loads `pack1.js`–`pack5.js` from the same folder; pack4 is the sound bank, pack5 the music). Deploys as-is on Cloudflare Pages / GitHub Pages from the repo root.
+**Play:** open `index.html` (it loads `pack1.js`–`pack7.js` from the same folder; pack4 is the sound bank, pack5 the Act 1 music and theme, pack6 and pack7 the Act 2 and Act 3 scores). Deploys as-is on Cloudflare Pages / GitHub Pages from the repo root.
 
 ## Layout
-- `index.html`, `pack1.js`, `pack2.js`, `pack3.js`, `pack4.js`, `pack5.js` — the playable build (everything flat at the root)
+- `index.html`, `pack1.js` … `pack7.js` — the playable build (everything flat at the root)
 - `dev/` — source (`src/`), HTML template, build scripts and raw assets (`assets_src/`)
 
 ## Rebuild
@@ -23,6 +23,7 @@ node build.js        # src/ -> ../index.html
 python3 pack.py      # assets_src/ -> ../pack1.js..pack3.js (only when assets change)
 python3 -I sfx/build_sfx.py /tmp/sfxdl   # sound picks -> assets_sfx/, src/sfx_manifest.js, ../pack4.js (needs the CC0 downloads)
 python3 -I music/compose.py /tmp/sfxdl/fs && python3 -I music/build_music.py   # score -> ../pack5.js (pip: dawdreamer pedalboard)
+ACT=2 python3 -I music/compose.py /tmp/sfxdl/fs && ACT=2 python3 -I music/build_music.py   # Act 2 score -> ../pack6.js (ACT=3 -> pack7.js)
 ```
 
 ## Asset credits

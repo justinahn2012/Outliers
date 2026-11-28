@@ -82,7 +82,7 @@ export const CH9 = {
         { kind: 'boss', sub: 'REGISTRAR C. WEIL', boss: 'weil', at: [0, -134], list: ['camera', 'camera', 'camera', 'counter'], trickle: ['counter', 'marksman', 'warden', 'clerk'], every: 9, cap: 4,
           say: [['weil', 'Everybody is watching. Everybody always is.']] },
       ],
-      clear: [['weil', '...Kit.'], ['null', 'I know. I have his policy. Next of kin: C. Weil.'], ['weil', 'Then you know why.'], ['null', 'I know why.'], ['rem', 'She died in fifty-eight, at her desk. Nobody checked. In a city that can\'t lose anyone, nobody checks for death. Everyone watching her kept her on.'], ['rem', 'The counting house is through there.']],
+      clear: [['weil', '...Kit.'], ['null', 'I know. I have his policy. Next of kin: C. Weil.'], ['weil', 'Then you know why.'], ['null', 'I know why.'], ['rem', 'She died in fifty-five, at her desk. Nobody checked. In a city that can\'t lose anyone, nobody checks for death. Everyone watching her kept her on.'], ['rem', 'The counting house is through there.']],
       next: 'THE COUNTING HOUSE',
       onClear: 'weil',
       frags: [[23.4, -149.4, 'A policy in your pocket, folded so many times the creases are white. You never played it.']],

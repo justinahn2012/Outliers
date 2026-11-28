@@ -102,7 +102,7 @@ export const CH7 = {
         { kind: 'walk', sub: 'TALK TO ROOK', to: [47, -108.4], r: 2.4, list: [] },
       ],
       clear: [['rook', 'Showed her the film. The Tidelines register, every page. She believes her own eyes now. It works. One at a time.'],
-        ['null', 'We don\'t have the time.'], ['rook', 'Then stop it. Pull the Auditor off the board. Black out her feed. Smash the Abacus.'], ['null', 'The Recount doesn\'t need an Auditor. The seal belongs to the office, not to her. And every chip in the city keeps the Ledger. Break one and nine thousand others still have it.'], ['rook', 'You\'ve got the policy in your pocket. The boy\'s. Weil\'s son.'],
+        ['null', 'We don\'t have the time.'], ['rook', 'Then stop it. Pull the Auditor off the board. Black out her feed. Smash the Abacus.'], ['null', 'The Recount doesn\'t need an Auditor. The seal belongs to the office, not to her. And every chip in the city keeps the Ledger. Break one and nine thousand others still have it.'], ['rook', 'You\'ve got the policy in your pocket. Her son\'s.'],
         ['rem', 'Play it on every screen and she stops. Maybe.'], ['null', '...No. Not like that.'], ['rook', 'Then what?'], ['null', 'The Cold Room. Where they keep what nobody\'s looking at.']],
       next: 'THE COLD ROOM',
       onClear: 'witness',

@@ -32,6 +32,8 @@ import { waterSheet } from './kit3.js';
 const C1 = CHAPTER.num === 1;
 PROG.night = NIGHT;
 setMusicActScore(CHAPTER.act || 1);
+// each act hits a little harder (she levels up across the nights; the city does too)
+G.hpScale = { 2: 1.12, 3: 1.25 }[CHAPTER.act] || 1; G.dmgScale = { 2: 1.08, 3: 1.16 }[CHAPTER.act] || 1;
 // the lift tutorial is for the first night only; anyone who has finished a night already knows how to throw a bin
 if (!C1 || (PROG.nights && PROG.nights[1] && PROG.nights[1].done)) Object.assign(G.tutorial, { moved: true, grabbed: true, thrown: true, hit: true });
 if (CHAPTER.final) document.body.classList.add('present');
@@ -549,6 +551,7 @@ function cancelAttack(e) {
 // ======================= hero damage =======================
 function hurtHero(dmg, from, knock = 6) {
   if (hero.dead || hero.invuln > 0 || G.ultState || G.mode !== 'play') return;
+  dmg *= G.dmgScale || 1;
   hero.hp -= dmg; hero.lastHurt = G.t; hero.invuln = 0.3;
   hurtA = Math.min(1, hurtA + 0.5 + dmg / 40);
   addTrauma(0.32 + dmg / 80); sfx.hurt(); G.glitch = Math.max(G.glitch || 0, 0.18 + dmg / 60);

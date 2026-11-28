@@ -253,7 +253,7 @@ export function spawnEnemy(type, x, z) {
   G.world.addBody(body);
   const e = {
     kind: 'enemy', type, def, root, model, char: c, bones, gear, hb, ring, blob, body, stepT: 0, mass: def.mass, radius: 0.85 * s, hh: 0.85 * s,
-    hp: def.hp, maxHp: def.hp, state: 'spawn', stateT: 0, atkCD: rand(0.6, 1.6), yaw: 0,
+    hp: def.hp * (G.hpScale || 1), maxHp: def.hp * (G.hpScale || 1), state: 'spawn', stateT: 0, atkCD: rand(0.6, 1.6), yaw: 0,
     dead: false, alive: true, held: null, thrown: false, thrownT: 0, antiGrav: 0,
     lastHit: new Map(), prev: new THREE.Vector3(x, 0.85, z), stuckT: 0, sideSteer: 0, flinch: 0, hpShow: 0,
     downT: 0, fade: 1, strafe: Math.random() < 0.5 ? -1 : 1, spawnT: 0, charge: null, slamRing: null, laser: null, stun: 0,
@@ -307,7 +307,7 @@ function spawnDrone(type, def, x, z) {
   }
   const e = {
     kind: 'enemy', type, def, root, model: V.g, char: null, bones: null, gear, hb, ring, blob, body, stepT: 0, mass: def.mass, radius: def.drone === 'lamp' ? 1.5 : 0.45, hh: 0.3 * s,
-    hp: def.hp, maxHp: def.hp, state: 'spawn', stateT: 0, atkCD: rand(1, 2), yaw: 0, fly: true, rotors: V.rotors, beacon: V.beacon, beaconGlow: V.beaconGlow,
+    hp: def.hp * (G.hpScale || 1), maxHp: def.hp * (G.hpScale || 1), state: 'spawn', stateT: 0, atkCD: rand(1, 2), yaw: 0, fly: true, rotors: V.rotors, beacon: V.beacon, beaconGlow: V.beaconGlow,
     dead: false, alive: true, held: null, thrown: false, thrownT: 0, antiGrav: 0,
     lastHit: new Map(), prev: new THREE.Vector3(x, def.hover, z), stuckT: 0, sideSteer: 0, flinch: 0, hpShow: 0,
     downT: 0, fade: 1, strafe: Math.random() < 0.5 ? -1 : 1, spawnT: 0, stun: 0, spotP: new THREE.Vector3(x, 0, z), countT: 0,
@@ -636,8 +636,8 @@ function updateDroneVisual(e, dt) {
     if (e.gear.arc) { e.gear.arc.position.set(sp.x, 0.06, sp.z); e.gear.arc.scale.setScalar(R * 2); e.gear.arc.material.uniforms.uProg.value = hot; e.gear.arc.material.uniforms.uT.value = G.rt; e.gear.arc.visible = e.gear.spot.visible; }
     // a real light in the pool only when the beam is near her (12 m), so it can light her up without costing a slot otherwise
     if (G.level && G.level.addSpot) {
-      if (!e.beamSpot) e.beamSpot = G.level.addSpot(sp.x, 1.4, sp.z, 0xffe2b0, 40, 9, 2);
-      e.beamSpot.p.set(sp.x, 1.4, sp.z);
+      if (!e.beamSpot) e.beamSpot = G.level.addSpot(sp.x, 2.4, sp.z, 0xffe2b0, 16, 9, 2);
+      e.beamSpot.p.set(sp.x, 2.4, sp.z);
       const hp = G.hero && G.hero.body ? G.hero.body.position : null;
       e.beamSpot.k = (!e.dead && e.gear.spot.visible && hp && Math.hypot(hp.x - sp.x, hp.z - sp.z) < 12) ? 1.6 : 0;
     }
