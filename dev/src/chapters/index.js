@@ -5,6 +5,7 @@
 import { CHAPTER as CH1 } from '../chapter1.js';
 import { ZONES, GATES } from '../level.js';
 import { ZONE_PROPS } from '../props.js';
+import { scatterProps } from './scatter.js';
 import { CH2 } from './ch2.js';
 import { CH3 } from './ch3.js';
 import { CH4 } from './ch4.js';
@@ -41,6 +42,7 @@ if (CHAPTER.num !== 1) {
   const W = CHAPTER.world;
   ZONES.length = 0; ZONES.push(...W.zones);
   GATES.length = 0; GATES.push(...(W.gates || []));
+  scatterProps(W, CHAPTER);
   ZONE_PROPS.length = 0; ZONE_PROPS.push(...W.zones.map(Z => () => Z.props || []));
 }
 // which nights are open: each one opens the next; the Abacus waits for all of Act 3 before it

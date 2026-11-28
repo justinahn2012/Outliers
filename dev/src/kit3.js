@@ -2,7 +2,7 @@
 // sea standing in walls, the Tidelines houses, the Denominator's cells, Weil's live wall, the Abacus, the old light.
 // Same calling convention as kit2: (C = level context, H = world helpers, ...).
 import * as THREE from 'three';
-import { textTex } from './kit2.js';
+import { textTex, behindFade } from './kit2.js';
 import { G } from './state.js';
 
 const darkMetal = () => new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.55, metalness: 0.7 });
@@ -131,7 +131,7 @@ export function tableSet(C, H, x, z) {
 export function cells(C, H, x0, x1, z0, z1, rowStep = 3.2, keep = []) {
   const n0 = [];
   for (let z = z0 + 1; z < z1 - 1; z += rowStep) for (let x = x0 + 0.6; x < x1 - 0.6; x += 0.9) for (let y = 0; y < 2; y++) { if (keep.some(([qx, qz, qr]) => Math.hypot(qx - x, qz - z) < qr)) continue; n0.push([x, 0.45 + y * 0.9, z]); }
-  const geo = new THREE.BoxGeometry(0.78, 0.78, 0.9);
+  const geo = new THREE.BoxGeometry(0.6, 0.6, 0.66);
   const mat = new THREE.MeshStandardMaterial({ color: 0x4a3018, roughness: 0.3, metalness: 0.5, emissive: new THREE.Color(1, 0.55, 0.12), emissiveIntensity: 0.2 });
   const im = new THREE.InstancedMesh(geo, mat, n0.length), M = new THREE.Matrix4(), col = new THREE.Color();
   n0.forEach((p, i) => { im.setMatrixAt(i, M.makeTranslation(p[0], p[1], p[2])); const k = Math.random(); im.setColorAt(i, col.setRGB(0.25 + k * 0.75, 0.22 + k * 0.6, 0.2 + k * 0.4)); });
@@ -168,6 +168,7 @@ export function liveWall(C, H, x, y, z, ry, w, h, caption = 'REGISTRAR C. WEIL Â
   draw(0);
   tick(C, (dt) => { acc += dt; if (acc > 0.5) { acc = 0; draw(performance.now() / 1000); } });
   C.addSpot(x + Math.sin(ry) * 4, y - h * 0.3, z + Math.cos(ry) * 4, 0xe8eeff, 16, 18, 2);
+  behindFade(C, [m, back], z, ry);
   return m;
 }
 
@@ -207,10 +208,14 @@ export function lighthouse(C, H, x, z, h = 16) {
 
 // grey dust over everything (the present): a flat matte veil plus drifts against walls
 export function dust(C, H, rects, n = 160) {
-  const geo = new THREE.CircleGeometry(1, 10); geo.rotateX(-Math.PI / 2);
-  const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a8780, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false }), n);
+  const geo = new THREE.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2);
+  const [cv, g] = H.canvas(128, 128);
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.35})`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+  const tex = new THREE.CanvasTexture(cv);
+  const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x9a968e, roughness: 1, transparent: true, opacity: 0.42, alphaMap: tex, depthWrite: false }), n);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3();
-  for (let i = 0; i < n; i++) { const r = rects[i % rects.length]; M.compose(P.set(r[0] + Math.random() * (r[1] - r[0]), 0.015 + i * 0.00002, r[2] + Math.random() * (r[3] - r[2])), Q.identity(), S.set(0.6 + Math.random() * 2.2, 1, 0.4 + Math.random() * 1.6)); im.setMatrixAt(i, M); }
+  for (let i = 0; i < n; i++) { const r = rects[i % rects.length]; M.compose(P.set(r[0] + Math.random() * (r[1] - r[0]), 0.015 + i * 0.00002, r[2] + Math.random() * (r[3] - r[2])), Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28), S.set(0.8 + Math.random() * 2.4, 1, 0.5 + Math.random() * 1.4)); im.setMatrixAt(i, M); }
   im.receiveShadow = true; C.scene.add(im); C.L.noBatch.push(im);
 }
 
@@ -220,6 +225,7 @@ export function plaque(C, H, text, x, y, z, ry, w = 3, h = 1, fg = '#d8cfba', bg
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, emissive: new THREE.Color(0.2, 0.18, 0.14), emissiveMap: t }));
   m.position.set(x, y, z); m.rotation.y = ry; C.scene.add(m);
   const b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.06), darkMetal()); b.position.set(x - Math.sin(ry) * 0.04, y, z - Math.cos(ry) * 0.04); b.rotation.y = ry; C.scene.add(b);
+  if (y > 3) behindFade(C, [m, b], z, ry);
   return m;
 }
 
@@ -252,5 +258,5 @@ export function gasLamp(C, H, x, z) {
   const glass = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.34), H.glowMat(2.6, 1.9, 1.0)); glass.position.set(x, 3.4, z); C.scene.add(glass);
   const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.22, 4), iron); cap.position.set(x, 3.75, z); cap.rotation.y = Math.PI / 4; C.scene.add(cap);
   H.statCyl(x, 1.6, z, 0.12, 3.2);
-  C.addSpot(x, 3.2, z, 0xffb070, 24, 14, 1.5);
+  C.addSpot(x, 3.3, z, 0xffb070, 11, 12, 2);
 }

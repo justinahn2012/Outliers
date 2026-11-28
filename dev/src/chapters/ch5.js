@@ -67,7 +67,7 @@ export const CH5 = {
       steps: [
         { kind: 'wave', sub: 'THE HARBOUR WALL', list: ['counter', 'marksman', 'lobber', 'clerk', 'counter'],
           say: [['radio', 'Heat on the basin wall. She\'s looking at the water.']] },
-        { kind: 'hold', sub: 'WRITE THE SEA DOWN', label: 'WRITING', at: [0, -10], r: 5, time: 16, list: ['counter', 'counter'], trickle: ['counter', 'marksman', 'lobber', 'warden'], every: 5, cap: 5,
+        { kind: 'hold', sub: 'WRITE THE SEA DOWN', label: 'WRITING', hum: 'seaWrite', at: [0, -10], r: 5, time: 16, list: ['counter', 'counter'], trickle: ['counter', 'marksman', 'lobber', 'warden'], every: 5, cap: 5,
           say: [['rem', 'Stand at the edge and disagree with it. Louder than they agree.'], ['radio', 'She\'s writing the basin. Every officer on the wall, write it back.']] },
       ],
       clear: [['null', 'It moved.'], ['rem', 'It\'s agreed. You disagreed louder. Go, before they agree again.']],
@@ -111,6 +111,7 @@ export const CH5 = {
       ],
       clear: [['rem', 'Sixty thousand. Chips ran late down here: salt, old iron, too many people like you. The city stopped waiting for them.'],
         ['rem', 'Every tick it went on without them, a little more, until there was nobody left to wait for.'],
+        ['rem', 'Everything built after forty-nine is made to match its record. A body too. Close the record and the body has nothing left to match.'],
         ['rem', 'It needed a story for the gap. It agreed on a flood.'], ['null', 'And Moth?'], ['rem', 'Nothing in him to delete. He walked up out of the sea with his mother\'s policy.'],
         ['radio', 'All holders. Write the basin back. Now.'], ['null', '...Back door.']],
       next: 'THE BACK DOOR',
@@ -121,7 +122,7 @@ export const CH5 = {
       spawns: [[-2.5, -202], [2.5, -202], [0, -200], [-2.5, -180], [2.5, -170]],
       enter: [['rem', 'Run.']],
       steps: [
-        { kind: 'flood', sub: 'OUTRUN THE SEA', x0: -4, x1: 4, from: -121, to: [0, -199], speed: 3.4, wait: 2.5, dmg: 9, list: ['diver', 'diver'], trickle: ['diver', 'diver'], every: 7, cap: 3,
+        { kind: 'flood', sub: 'OUTRUN THE SEA', x0: -4, x1: 4, from: -121, to: [0, -199], speed: 4.2, wait: 2.5, dmg: 9, list: ['diver', 'diver'], trickle: ['diver', 'diver'], every: 7, cap: 3,
           go: [['radio', 'Every holder. The basin is sea. The basin has always been sea.']], out: [['null', 'Out.']] },
       ],
       clear: [['rem', 'They\'ll say it was a tide.'], ['rook', 'Calloway? You\'re soaked. There\'s a Halden timetable pinned in my office. Same one as fifty-nine. The boat still runs.']],

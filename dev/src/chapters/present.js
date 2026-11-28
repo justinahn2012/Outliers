@@ -51,7 +51,7 @@ export const PRESENT = {
     { // 1 THE FERRY PIER
       spawns: [], enter: [['rem', 'Dry. No tick. Nothing pushes back. Every moment is the gap now.'], ['null', 'Somebody\'s at the end.']],
       steps: [{ kind: 'walk', sub: 'THE END OF THE PIER', to: [0, -60], r: 2.6, list: [] }],
-      clear: [['dash', 'One.'], ['null', '...One what?'], ['dash', 'One.'], ['rem', 'He\'s counting you. He always has.'], ['null', 'Dash. Where\'s the city?'], ['rem', 'He won\'t say. He never files it.']],
+      clear: [['dash', 'One.'], ['null', '...One what?'], ['dash', 'One.'], ['rem', 'He\'s counting you. He always has.'], ['null', 'Dash. Where\'s the city?'], ['rem', 'Closed rows in the Ledger\'s history. A replay can\'t change the past. Who\'s left: you, him, Moth and the eleven. Nothing in them to delete. And me.']],
       next: 'PIER 9 DOCKS', clearBanner: '', frags: [],
     },
     { // 2 PIER 9 DOCKS
@@ -61,15 +61,15 @@ export const PRESENT = {
       next: 'EXCHANGE STREET', clearBanner: '', frags: [],
     },
     { // 3 EXCHANGE STREET
-      spawns: [], enter: [['null', 'Nobody. Not one window.']],
+      spawns: [], enter: [['null', 'Nobody. Not one window.'], ['rem', 'Every night you picked in the chair, I picked what came up. That\'s what the marks are for. You needed enough of yourself back to pay for an ending.']],
       steps: [{ kind: 'walk', sub: 'THE EXCHANGE', to: [29, -126], r: 3, list: [] }],
-      clear: [['rem', 'You priced the restore right. You priced the boost wrong. Four million tags in one gap. It took nearly all of you.'], ['null', 'And the restore?'], ['rem', 'Affordable, on paper. You had nothing left to pay with. Everything it took, I\'ve got.'], ['rem', 'You gave me one thing to keep. The choice, and the reason.']],
+      clear: [['rem', 'You priced the restore right. You priced the boost wrong. Four million tags in one gap. It took nearly all of you.'], ['null', 'And the restore?'], ['rem', 'Affordable, on paper. You had nothing left to pay with. Everything it took, I\'ve got.'], ['null', 'Four million chips. Why didn\'t they write each other back?'], ['rem', 'Every record closed on the same tick. A chip whose own row closes stops signing. Nobody was left to sign anyone back.'], ['rem', 'You gave me one thing to keep. The choice, and the reason.']],
       next: 'THE HARBOUR EXCHANGE', clearBanner: '', frags: [],
     },
     { // 4 THE HARBOUR EXCHANGE
       spawns: [], enter: [['null', 'Dust. Where it was.'], ['rem', 'Don\'t worry, Iris. I\'ve got it.']],
       steps: [{ kind: 'walk', sub: 'WHERE THE ABACUS WAS', to: [29, -152], r: 3, list: [] }],
-      clear: [['rem', 'Here.'], ['memory', 'The night before. Moth asleep in his chair. You, at the bench, doing the sums in his ink: the four million, the sixty thousand, the price.'], ['memory', 'You wrote at the bottom: nobody else should have to choose this.'], ['null', '...I asked no one.'], ['rem', 'No.'], ['null', 'Take me back to the chair.']],
+      clear: [['rem', 'Here.'], ['rem', 'One live record in the Ledger. Yours. One of one.'], ['memory', 'The night before. Moth asleep in his chair. You, at the bench, doing the sums in his ink: the four million, the sixty thousand, the price.'], ['memory', 'You wrote at the bottom: nobody else should have to choose this.'], ['null', '...I asked no one.'], ['rem', 'No.'], ['null', 'Take me back to the chair.']],
       next: 'THE CHAIR', clearBanner: '', frags: [],
     },
   ],

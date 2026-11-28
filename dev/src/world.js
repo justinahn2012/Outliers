@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, GRP, ALL } from './state.js';
-import { pbr, makeGate, rnd, setSeed, signTexture, canvas } from './level.js';
+import { pbr, makeGate, rnd, setSeed, signTexture, canvas, FACADE } from './level.js';
+import { floodMast } from './kit3.js';
 
 const FLOOR = {
   street: ['asphalt_02', 3.2, 1.0, 1.0], plaza: ['granite_tile', 2.6, 0.7, 0.45], yard: ['concrete_floor_worn_001', 3.0, 0.6, 0.7],
@@ -84,6 +85,8 @@ export function buildWorld(W, C) {
       else if (p > Q.z0 && p < Q.z1) segs = sub(segs, Q.x0, Q.x1); }
     return segs.filter(s => s[1] - s[0] > 0.6);
   };
+  // any block with walkable ground just north of it stands between the camera (south, above) and that ground: keep it low
+  const camLow = (x0, x1, z0) => Rs.some(Q => Q.x0 < x1 - 0.2 && Q.x1 > x0 + 0.2 && Q.z1 <= z0 + 0.5 && Q.z1 > z0 - 18);
   const quays = [], hallWalls = [], lampRuns = [];
   const hallMat = (Z) => pbr(Z.wall || 'concrete_wall_008', 2, 1, Z.wallTint ? { color: new THREE.Color(Z.wallTint) } : {});
   for (const R of Rs) {
@@ -118,10 +121,13 @@ export function buildWorld(W, C) {
       const box = (dd) => side === 'W' ? [R.x0 - dd, R.x0, p, p + w] : side === 'E' ? [R.x1, R.x1 + dd, p, p + w] : side === 'N' ? [p, p + w, R.z0 - dd, R.z0] : [p, p + w, R.z1, R.z1 + dd];
       let bb = box(d); while (d > 2 && boxHitsPlay(...bb)) { d -= 1; bb = box(d); }
       if (!boxHitsPlay(...bb)) {
+        const hh = camLow(bb[0], bb[1], bb[2]) ? Math.min(h, Z.lowS ?? 4.6) : h;
         const face = side === 'W' ? '+x' : side === 'E' ? '-x' : side === 'N' ? '+z' : '-z';
-        const o = { lit: W.empty ? 0 : Z.lit ?? 0.38, closed: W.empty || Z.closed ? [face] : undefined, skylights: side === 'S' || h < 5 ? 2 : 0, bare: Z.bare, noStore: Z.noStore || W.empty ? [face] : (side === 'S' || w < 4) ? [face] : undefined };
+        const o = { lit: W.empty ? 0 : Z.lit ?? 0.38, closed: W.empty || Z.closed ? [face] : undefined, skylights: side === 'S' || hh < 5 ? 2 : 0, bare: Z.bare, noStore: Z.noStore || W.empty ? [face] : (side === 'S' || w < 4) ? [face] : undefined };
         if (Z.store && side !== 'S') o.shop = { [face]: Z.store[Math.floor(rnd() * Z.store.length)] };
-        block(bb[0], bb[1], bb[2], bb[3], h, [face], o);
+        FACADE.force = Z.facade || W.facade || null;
+        block(bb[0], bb[1], bb[2], bb[3], hh, [face], o);
+        FACADE.force = null;
       }
       p += w;
     }
@@ -135,7 +141,7 @@ export function buildWorld(W, C) {
       const sideX = sx < 0 ? 'W' : 'E', sideZ = sz < 0 ? 'N' : 'S';
       if (R.o['open' + sideX] || R.o['open' + sideZ] || R.o['no' + sideX] || R.o['no' + sideZ]) continue;
       if (inRect((x0 + x1) / 2, (z0 + z1) / 2, 0.2) || boxHitsPlay(x0, x1, z0, z1)) continue;
-      block(x0, x1, z0, z1, sz > 0 ? 4.6 : heightFor(R.Z, 'N'), [], { bare: true, collide: true });
+      block(x0, x1, z0, z1, sz > 0 || camLow(x0, x1, z0) ? 4.6 : heightFor(R.Z, 'N'), [], { bare: true, collide: true });
     }
   }
   // interiors: plain tall walls, a low wall on the camera side so we can see in, columns and overhead beams
@@ -153,7 +159,8 @@ export function buildWorld(W, C) {
       mesh(new THREE.BoxGeometry(0.6, Z.wallH || 7.5, 0.6), cm, x, (Z.wallH || 7.5) / 2, z); stat(x, 3, z, 0.32, 3, 0.32);
     }
     const beamMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6, metalness: 0.6 });
-    for (let x = R.x0 + step / 2; x < R.x1 - 1; x += step) { const bm = mesh(new THREE.BoxGeometry(0.35, 0.5, R.z1 - R.z0), beamMat, x, (Z.wallH || 7.5) - 0.3, (R.z0 + R.z1) / 2); bm.userData.noBatch = true; L.noBatch.push(bm); }
+    // (no overhead beams: from the camera they read as black bars across the floor)
+    void beamMat;
   }
   // hanging work lamps over every hall (warm and few in the dark ones): the pools are what you play in
   { const shade = new THREE.MeshStandardMaterial({ color: 0x1a1c1f, roughness: 0.5, metalness: 0.6, side: THREE.DoubleSide });
@@ -245,6 +252,18 @@ export function buildWorld(W, C) {
   // ---- per-night landmarks
   const H = { mesh, stat, statCyl, glowMat, metal, rusty, conc, decal, cable, canvas, signTexture, pbr, inRect, rnd, Rs };
   if (W.build) W.build(C, H);
+  // big open ground gets two flood masts in opposite corners (the lamps only light the edges)
+  if (!W.empty) for (const Z of W.zones) {
+    if (!['plaza', 'yard', 'pier', 'island'].includes(Z.kind) || Z.dark || Z.masts === false) continue;
+    const r = Z.rects[Z.rects.length - 1], [x0, x1, z0, z1] = r, o = r[4] || {};
+    if ((x1 - x0) * (z1 - z0) < 650) continue;
+    for (const [mx, mz, aim] of [[x1 - 1.4, z0 + 1.4, -0.785], [x0 + 1.4, z1 - 1.4, 2.36]]) {
+      if ((mx === x1 - 1.4 && o.openE) || (mx === x0 + 1.4 && o.openW) || (mz === z0 + 1.4 && o.openN) || (mz === z1 - 1.4 && o.openS)) continue;
+      if (L.lampPosts.some(([qx, qz]) => Math.hypot(qx - mx, qz - mz) < 4)) continue;
+      if ((W.gates || []).some(g => (g.alongZ ? Math.abs(g.at - mx) < 4 && mz > g.x0 - 3 && mz < g.x1 + 3 : Math.abs(g.at - mz) < 4 && mx > g.x0 - 3 && mx < g.x1 + 3))) continue;
+      floodMast(C, H, mx, mz, 11, W.lampCol ?? 0xd8f2ff, aim);
+    }
+  }
   L.exit = W.exit ? new THREE.Vector3(W.exit[0], 0, W.exit[1]) : null;
   return L;
 }

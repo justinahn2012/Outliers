@@ -18,7 +18,7 @@ import { makeTrails } from './trails.js';
 import { makeTally } from './tally.js';
 import { makeTape } from './tape.js';
 import { makeDrift } from './drift.js';
-import { makeFurniture } from './furniture.js';
+import { makeFurniture, furnitureFor } from './furniture.js';
 import { makeProp, removeProp, setGlow, applyDamageLook, populateZone, DEFS } from './props.js';
 import { createHero, updateHeroVisual, blendLocomotion } from './hero.js';
 import { makeScarf } from './scarf.js';
@@ -31,6 +31,8 @@ import { CHAPTER, NIGHT, goNight, NIGHT_LIST, nightOpen, ENDINGS, fragTotalAll }
 import { waterSheet } from './kit3.js';
 const C1 = CHAPTER.num === 1;
 PROG.night = NIGHT;
+// the lift tutorial is for the first night only; anyone who has finished a night already knows how to throw a bin
+if (!C1 || (PROG.nights && PROG.nights[1] && PROG.nights[1].done)) Object.assign(G.tutorial, { moved: true, grabbed: true, thrown: true, hit: true });
 if (CHAPTER.final) document.body.classList.add('present');
 import { P as PROG, SKILLS, MAX_RANK, xpToNext, load as loadProgress, save as saveProgress, addXP, buy as buySkill, rank, stat, resetAll } from './progress.js';
 
@@ -248,6 +250,7 @@ async function boot() {
   level = buildLevel(scene, world, wet, CHAPTER); G.level = level; level.facade.sfx = sfx;
   level.gates.forEach((g, k) => { if (k >= ZONES.length - 1 && g.sweepOrder) g.sweepOrder(); });   // sweep orders, held by the Auditor until the sweep ends
   if (C1) G.furniture = makeFurniture(scene, world);
+  else if (!CHAPTER.world.empty && !CHAPTER.hub) G.furniture = makeFurniture(scene, world, furnitureFor(ZONES, CHAPTER.world.seed));
   // breaking glass is a reward beat: cold glitter (not metal sparks) and a pale flash ring on the ground (lighting Fix 10)
   level.facade.onShatter = (P) => {
     for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 4, u = Math.random(); FX.add.emit(P.c.x + (Math.random() - 0.5) * P.w * 0.8, P.c.y + (Math.random() - 0.5) * P.h * 0.8, P.c.z, Math.cos(a) * sp + P.n.x * 2, u * 3, Math.sin(a) * sp + P.n.z * 2, 1.6, 1.8, 2.0, 0.4 + Math.random() * 0.5, 0.05, 0.02, 18, 1.5); }
@@ -449,6 +452,11 @@ function damageEnemy(e, dmg, dir, force, src) {
   if (e.retreating) return;
   if (e.type === 'witness') { e.flinch = 0.2; e.look = Math.atan2(-(dir ? dir.x : 0), -(dir ? dir.z : 1)); return; }   // counted citizens: she can startle them, not hurt them
   if (e.type === 'weil' && e.watched) { e.flinch = 0.15; if ((e.renewT = (e.renewT || 0) - 1) < 0) { e.renewT = 3; num(_v2.set(e.body.position.x, 2.6, e.body.position.z), 'RENEWED · LIVE', 'hurt', 1); } return; }
+  // the Archivist carries his fire on his back: a hit from behind splits the tank
+  if (e.type === 'archivist' && dir && src !== 'surge') {
+    const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), dl = Math.hypot(dir.x, dir.z) || 1;
+    if ((dir.x * fx + dir.z * fz) / dl > 0.35) { dmg *= 2.5; num(_v2.set(e.body.position.x, 2.8, e.body.position.z), 'TANK HIT', 'crit', 1.2); FX.explosion(_v2.set(e.body.position.x - fx * 0.5, 1.4, e.body.position.z - fz * 0.5), 2); if (!G.saidTank) { G.saidTank = true; sayList([['rem', 'The tank. Again.']]); } }
+  }
   e.hp -= dmg; e.hpShow = 2.5; e.flinch = 0.22; e.pop = 0.08; e.hitDir = dir ? (e.hitDir || new THREE.Vector3()).set(dir.x, 0, dir.z).normalize() : e.hitDir;
   if (e.type === 'auditor' && G.mission && G.mission.kind === 'auditor1' && e.hp < e.maxHp * 0.5) { e.hp = Math.max(e.hp, e.maxHp * 0.45); startRetreat(e); }
   if (e.type === 'lamplighter' && !e.half && e.hp < e.maxHp * 0.5) {
@@ -508,7 +516,8 @@ function knockdown(e, dir, force) {
 function kill(e, dir, force) {
   e.dead = true; e.hp = 0;
   G.stats.kills++; if (!G.ultState && G.t > (G.ultLock || 0)) G.ult = hasPower('root') ? Math.min(100, G.ult + 5 * stat.ultGain()) : 0;
-  gainXP(e.type === 'auditor' ? 220 : e.type === 'lamplighter' ? 260 : e.type === 'warden' ? 34 : e.type === 'lobber' ? 26 : e.type === 'clerk' ? 16 : 22, e.body.position);
+  if (e.type === 'camera') sfx.camBreak(e.body.position);
+  gainXP(e.type === 'auditor' ? 220 : e.def.boss ? 260 : e.type === 'warden' ? 34 : e.type === 'lobber' ? 26 : e.type === 'clerk' ? 16 : 22, e.body.position);
   if (e.type === 'auditor') G.pending.push(() => sayList(CHAPTER.auditorDown));
   const p = e.body.position;
   sfx.down(p);
@@ -1431,6 +1440,8 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _up = new THREE
 
 function aiBrain(e, dt, dist, nx, nz, hp) {
   const b = e.body, sp = e.def.speed;
+  if (e.type === 'orderly') { const r = orderlyBrain(e, dt, dist, nx, nz, hp); if (r) return r; }
+  if (e.type === 'diver') { const r = diverBrain(e, dt, dist, nx, nz, hp); if (r) return r; }
   const T = e.type === 'orderly' || e.type === 'diver' ? 'counter' : e.type === 'corrector' ? 'lamplighter' : e.type;
   if (T === 'archivist') return archivistBrain(e, dt, dist, nx, nz, hp);
   if (T === 'deputy') return deputyBrain(e, dt, dist, nx, nz, hp);
@@ -1632,7 +1643,7 @@ function archivistBrain(e, dt, dist, nx, nz, hp) {
     if (dist < 6.8 && e.atkCD <= 0) { e.state = 'windup'; e.stateT = 0; e.fireYaw = Math.atan2(nx, nz); sfx.windup(b.position); return [0, 0]; }
     return [nx * sp, nz * sp];
   }
-  if (e.state === 'windup') { e.yaw = e.fireYaw; if (e.stateT > (e.half ? 0.5 : 0.85)) { e.state = 'flame'; e.stateT = 0; } return [0, 0]; }
+  if (e.state === 'windup') { e.yaw = e.fireYaw; if (e.stateT > (e.half ? 0.5 : 0.85)) { e.state = 'flame'; e.stateT = 0; sfx.flame(b.position); } return [0, 0]; }
   if (e.state === 'flame') {
     e.fireYaw += clamp(angDiff(Math.atan2(nx, nz), e.fireYaw), -1, 1) * dt * (e.half ? 1.3 : 0.85); e.yaw = e.fireYaw;
     const fx = Math.sin(e.fireYaw), fz = Math.cos(e.fireYaw), ox = b.position.x + fx * 0.9, oz = b.position.z + fz * 0.9;
@@ -1645,6 +1656,48 @@ function archivistBrain(e, dt, dist, nx, nz, hp) {
     return [0, 0];
   }
   return [0, 0];
+}
+// Halden orderlies don't hit her: they take hold of her arm. A grab holds her near still and spikes the heat.
+function orderlyBrain(e, dt, dist, nx, nz, hp) {
+  const b = e.body;
+  if (e.state === 'move') {
+    if (dist < 1.7 && e.atkCD <= 0) { e.state = 'grab'; e.stateT = 0; sfx.windup(b.position); return [0, 0]; }
+    return [nx * e.def.speed, nz * e.def.speed];
+  }
+  if (e.state === 'grab') {
+    if (e.stateT > 0.5) {
+      e.state = 'strike'; e.stateT = 0;
+      if (dist < 2.0 && hero.invuln <= 0) {
+        hurtHero(5, b.position, 2); hero.restrainT = 1.1; hero.focus = Math.max(0, hero.focus - hero.maxFocus * 0.12); hero.focusDelay = Math.max(hero.focusDelay, 1);
+        num(_v2.set(hp.x, 2.3, hp.z), 'RESTRAINED', 'dmg', 1.1); sfx.restrain(b.position); FX.rings.spawn(hp.x, 0.06, hp.z, 0.2, 1.4, 0.4, 0xe8e4dc, 0.8);
+        if (!G.saidRestrain) { G.saidRestrain = true; sayList([['rem', 'They hold, they don\'t hit. Lift them off you before the heat goes up.']]); }
+      }
+    }
+    return [nx * 0.6, nz * 0.6];
+  }
+  if (e.state === 'strike') { if (e.stateT > 0.6) { e.state = 'move'; e.atkCD = rand(1.6, 2.4); } return [0, 0]; }
+  return null;
+}
+// divers come up out of the floor (the basin is under the sea) and tackle from four metres
+function diverBrain(e, dt, dist, nx, nz, hp) {
+  const b = e.body;
+  if (!e.risen) {
+    e.risen = true; e.state = 'rise'; e.stateT = 0;
+    FX.rings.spawn(b.position.x, 0.06, b.position.z, 0.3, 2.6, 0.9, 0x6fd6e8, 0.8); FX.splash(b.position); sfx.rise(b.position);
+  }
+  if (e.state === 'rise') { if (e.stateT > 0.7) e.state = 'move'; return [0, 0]; }
+  if (e.state === 'move') {
+    if (dist < 4.6 && dist > 1.5 && e.atkCD <= 0) { e.state = 'crouch'; e.stateT = 0; e.lx = nx; e.lz = nz; sfx.windup(b.position); return [0, 0]; }
+    return [nx * e.def.speed, nz * e.def.speed];
+  }
+  if (e.state === 'crouch') { e.yaw = Math.atan2(e.lx, e.lz); if (e.stateT > 0.55) { e.state = 'lunge'; e.stateT = 0; e.hitDone = false; sfx.lunge(b.position); } return [0, 0]; }
+  if (e.state === 'lunge') {
+    if (!e.hitDone && dist < 1.4 && hero.invuln <= 0) { e.hitDone = true; hurtHero(11, b.position, 10); FX.splash(_v2.set(hp.x, 0.4, hp.z)); }
+    if (e.stateT > 0.38) { e.state = 'strike'; e.stateT = 0; }
+    return [e.lx * 10, e.lz * 10];
+  }
+  if (e.state === 'strike') { if (e.stateT > 0.7) { e.state = 'move'; e.atkCD = rand(1.8, 2.8); } return [0, 0]; }
+  return null;
 }
 // the Corrector: a repair drone. It heals her edits three times as fast near it and posts walls across her path
 function correctorExtra(e, dt, hp) {
@@ -2283,7 +2336,7 @@ function updateSearch(dt) {
     else q.t = Math.max(0, q.t - dt * 0.5);
     if (q.t >= 1.4) { q.done = true; scene.remove(q.m); gainXP(30, _v2.set(q.x, 1.4, q.z)); sfx.levelUp(); DLG.q.unshift({ w: 'reading', t: q.text }); G.glitch = Math.max(G.glitch, 0.15);
       if (q.opt.write) {   // she writes a record back: it costs her (an eviction, out of turn)
-        voxelPuff(q.x, 0.8, q.z, 40, 2.4, 2.2, 0.1, 0.9); FX.rings.spawn(q.x, 0.06, q.z, 0.3, 3, 0.6, 0x9b7bff, 0.9); num(_v2.set(q.x, 2.2, q.z), q.opt.write, 'psi', 1.6);
+        voxelPuff(q.x, 0.8, q.z, 40, 2.4, 2.2, 0.1, 0.9); FX.rings.spawn(q.x, 0.06, q.z, 0.3, 3, 0.6, 0x9b7bff, 0.9); sfx.writeBack(_v2.set(q.x, 1, q.z)); num(_v2.set(q.x, 2.2, q.z), q.opt.write, 'psi', 1.6);
         G.pending.push(() => { G.evictZone = -1; evict(); if (q.opt.say) sayList(q.opt.say); });
       } }
   }
@@ -2298,7 +2351,7 @@ function holdMark(S) {
 function updateHold(dt, S, M) {
   if (!holdRing) return;
   const hp = heroCenter(), inside = Math.hypot(hp.x - S.at[0], hp.z - S.at[1]) < S.r;
-  if (M.p < S.time) { if (inside) M.p += dt; holdRing.material.opacity = inside ? 0.35 + Math.sin(G.rt * 4) * 0.1 : 0.18; }
+  if (M.p < S.time) { if (inside) { M.p += dt; M.hum = (M.hum ?? 0) - dt; if (M.hum <= 0 && S.hum) { M.hum = 2.4; sfx[S.hum] && sfx[S.hum](new THREE.Vector3(S.at[0], 1, S.at[1])); } } holdRing.material.opacity = inside ? 0.35 + Math.sin(G.rt * 4) * 0.1 : 0.18; }
   else { scene.remove(holdRing); holdRing = null; }
 }
 function zoneCleared() {
@@ -2325,7 +2378,8 @@ function clearFlood() { if (floodMesh) { scene.remove(floodMesh); floodMesh = nu
 RESET_HOOKS.push(clearFlood);
 EXTRA_KINDS.flood = (dt, S, M) => {
   const hp = heroCenter();
-  if (!M.init) { M.init = true; clearFlood(); M.line = S.from; M.wait = S.wait ?? 3; floodMesh = waterSheet(scene, S.x0, S.from, S.x1, S.from, 11); M.hurtT = 0; sayList(S.go); }
+  if (!M.init) { M.init = true; clearFlood(); M.line = S.from; M.wait = S.wait ?? 3; floodMesh = waterSheet(scene, S.x0, S.from, S.x1, S.from, 11); M.hurtT = 0; M.roar = 0; sayList(S.go); sfx.floodStart(); }
+  M.roar -= dt; if (M.roar <= 0 && !M.done) { M.roar = 0.55; sfx.flood(new THREE.Vector3((S.x0 + S.x1) / 2, 1, M.line)); }
   if (M.done) return;
   if (M.wait > 0) M.wait -= dt;
   else { const lag = Math.abs(hp.z - M.line); M.line -= S.speed * (lag > 26 ? 1.6 : 1) * dt; }
@@ -2361,8 +2415,8 @@ EXTRA_KINDS.sight = (dt, S, M) => {
     w.cone.position.set(p.x, 0.04, p.z); w.cone.rotation.z = e.yaw - Math.PI / 2; w.cone.rotation.order = 'XYZ';
     w.cone.material.color.set(sees ? 0xff9a1a : 0xffffff); w.cone.material.opacity = sees ? 0.22 : 0.07;
   }
-  M.bar = clamp(M.bar + (seen ? dt * (0.35 + 0.15 * seen) : -dt * 0.18), 0, 1);
-  if (M.bar >= 1) { M.bar = 0; banner('SIGHTED', 'A SIGHTING BY ANYONE IS A SIGHTING BY EVERYONE', 1.6); sfx.radio(); G.waveQueue.push(...(S.posts || ['counter', 'counter', 'marksman'])); sayList(S.sighted); G.glitch = Math.max(G.glitch || 0, 0.4); }
+  M.bar = clamp(M.bar + (seen ? dt * (0.28 + 0.12 * seen) : -dt * 0.2), 0, 1);
+  if (M.bar >= 1) { M.bar = 0; banner('SIGHTED', 'A SIGHTING BY ANYONE IS A SIGHTING BY EVERYONE', 1.6); sfx.sighted(); G.waveQueue.push(...(S.posts || ['counter', 'counter', 'marksman'])); sayList(S.sighted); G.glitch = Math.max(G.glitch || 0, 0.4); }
   if (Math.hypot(hp.x - S.to[0], hp.z - S.to[1]) < (S.r || 3)) { M.done = true; for (const w of SIGHT) w.cone.visible = false; }
 };
 EXTRA_TEXT.sight = (S, M, enemies) => M.done ? enemies : `SIGHTING ${Math.round((M.bar || 0) * 100)}% · ${enemies}`;
@@ -2374,7 +2428,7 @@ RESET_HOOKS.push(clearParty);
 function spawnFollower(x, z, i) {
   const fem = i % 2 === 1, c = makeCharacter(fem ? 'civ_f' : 'civ_m', fem ? { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01' } : { idle: 'm_idle_neutral_01', walk: 'm_walk_cool_01' });
   const tint = NPC_LOOK.uncounted[1]; for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint).multiplyScalar(0.9 + (i % 3) * 0.08));
-  c.obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  c.obj.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
   const root = new THREE.Group(); root.add(c.obj); root.position.set(x, 0, z); scene.add(root);
   const f = { c, root, i, w: 0, fade: 1 }; PARTY.push(f); return f;
 }
@@ -2409,9 +2463,10 @@ EXTRA_KINDS.wipe = (dt, S, M) => {
   else if (M.phase === 'count') {
     const k = Math.min(1, (G.rt - M.t0) / 7);
     G.wipeCount = Math.max(1, Math.round(4118227 * Math.pow(1 - k, 2.4))); G.abacusGlow = 0.6 + k * 4; G.glitch = Math.max(G.glitch || 0, 0.3 * k);
+    M.tk = (M.tk ?? 0) - dt; if (M.tk <= 0) { M.tk = 0.06 + 0.2 * k; sfx.wipeTick(); }
     if (Math.random() < dt * 8) { const hp = heroCenter(); voxelPuff(hp.x + rand(-14, 14), rand(0.5, 6), hp.z + rand(-14, 6), 6, 1.4, 1.6, 0.08, 0.8); }
     for (const e of G.enemies) if (e.alive && !e.dead && Math.random() < dt * 2) damageEnemy(e, 9999, null, 0, 'tick');
-    if (k >= 1) { M.phase = 'still'; M.t1 = G.rt; G.rainStopped = true; screenFlash(0.9); setSilence(true); ambience(G.zone); sayList(S.out); G.abacusGlow = 0.3; }
+    if (k >= 1) { M.phase = 'still'; M.t1 = G.rt; G.rainStopped = true; screenFlash(0.9); setSilence(true); sfx.wipeEnd(); ambience(G.zone); sayList(S.out); G.abacusGlow = 0.3; }
   } else if (M.phase === 'still') { if (G.rt - M.t1 > 2.5) M.done = true; }
 };
 EXTRA_TEXT.wipe = (S, M) => M.phase === 'wait' ? 'ROOT ACCESS · EVERY RECORD IN REACH' : M.phase === 'ult' ? 'ONE TICK' : M.phase === 'count' ? `COUNT ${String(G.wipeCount).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}` : 'COUNT 1';
@@ -2461,6 +2516,7 @@ function updateWaves(dt) {
       if (d > 1.2) { hero.body.velocity.x += dx / d * k * dt; hero.body.velocity.z += dz / d * k * dt; }
       if (Math.random() < dt * 14) FX.add.emit(hp.x + rand(-0.4, 0.4), rand(0.3, 1.8), hp.z + rand(-0.4, 0.4), dx / d * 3, 0, dz / d * 3, 1.4, 0.6, 0.12, 0.3, 0.1, 0.05);
       hero.focus = Math.max(0, hero.focus - dt * (S.heat || 2));
+      M.pullT = (M.pullT ?? 0) - dt; if (M.pullT <= 0) { M.pullT = 1.8; sfx.pull(new THREE.Vector3(S.pull[0], 1, S.pull[1])); }
     }
     if (S.kind === 'hold') updateHold(dt, S, M);
     if (EXTRA_KINDS[S.kind]) EXTRA_KINDS[S.kind](dt, S, M);
@@ -3123,6 +3179,7 @@ function updateHero(dt) {
   const [mx, my] = (G.mode === 'play' || G.mode === 'break') && !hero.dead ? moveVector() : [0, 0];
   const b = hero.body;
   let speed = TUNE.HERO_SPEED * (G.holds.size ? 0.82 : 1);
+  if (hero.restrainT > 0) { hero.restrainT -= dt; speed *= 0.22; }
   if (G.ultState) speed = 0;
   // screen-up == world -Z (camera yaw fixed)
   const tvx = mx * speed, tvz = my * speed;
@@ -3177,6 +3234,9 @@ function renderSoundTest() {
   $('sndcode').textContent = 'PICKS: ' + sfxPickCode();
 }
 $('musbtn').textContent = musicOn() ? 'MUSIC: ON' : 'MUSIC: OFF';
+$('pausech').textContent = CHAPTER.hub ? '' : CHAPTER.final ? 'NOW' : `CHAPTER ${CHAPTER.num} · ${CHAPTER.title}`;
+$('chairbtn').classList.toggle('hidden', !!CHAPTER.hub || !(PROG.nights && PROG.nights[1] && PROG.nights[1].done));
+$('chairbtn').addEventListener('click', () => { sfx.ui(); saveProgress(); goNight(0); });
 const RES_LABEL = { auto: 'RESOLUTION: AUTO', native: 'RESOLUTION: NATIVE', perf: 'RESOLUTION: PERFORMANCE' };
 $('resbtn').textContent = RES_LABEL[resMode] || RES_LABEL.auto;
 $('resbtn').addEventListener('click', (e) => { const order = ['auto', 'native', 'perf'], m = order[(order.indexOf(resMode) + 1) % 3]; setResMode(m); e.target.textContent = RES_LABEL[m]; sfx.ui(); });
@@ -3188,7 +3248,7 @@ $('parlorbtn').addEventListener('click', () => { sfx.ui(); goNight(0); });
 $('startbtn').addEventListener('click', () => { initAudio(); sfx.ui(); $('title').classList.add('hidden'); if (CHAPTER.hub) enterParlor(); else beginRun(); });
 
 // ======================= Moth's parlor (night 0) and the chart =======================
-const PARLOR_CAM = [0.3, 8.6, 11.6, 0.2, 1.0, -1.6];
+const PARLOR_CAM = [0.3, 10.4, 9.6, 0.2, 0.6, -1.9];
 function lastDone() { let m = 0; for (let k = 1; k <= 10; k++) if (PROG.nights[k] && PROG.nights[k].done) m = k; return m; }
 let parlorTalkI = 0;
 function enterParlor() {
@@ -3273,8 +3333,19 @@ $('chartgo').addEventListener('click', () => { if (!nightOpen(chartSel, PROG.nig
 function titleButtons() {
   const has = PROG.checkpoint > 0 || PROG.level > 1;
   $('startbtn').textContent = PROG.checkpoint > 0 ? 'CONTINUE · ' + ZONES[PROG.checkpoint].name : 'OVERCLOCK';
-  if (!C1) { $('titlech').textContent = CHAPTER.hub ? CHAPTER.title + ' · ' + CHAPTER.place : `CHAPTER ${CHAPTER.num} · ${CHAPTER.title}`; if (CHAPTER.card) $('titlecard').innerHTML = CHAPTER.card; }
+  if (!C1) {
+    const ACTS = { 1: 'ACT 1 · UNCOUNTED', 2: 'ACT 2 · REDACTED', 3: 'ACT 3 · FINAL COUNT' };
+    $('titlech').textContent = CHAPTER.hub ? CHAPTER.title + ' · ' + CHAPTER.place : CHAPTER.final ? 'NOW' : `CHAPTER ${CHAPTER.num} · ${CHAPTER.title}`;
+    const NL = NIGHT_LIST.find(q => q.n === CHAPTER.num);
+    if (CHAPTER.card) $('titlecard').innerHTML = CHAPTER.card;
+    else if (CHAPTER.final) $('titlecard').innerHTML = `<span style="color:#d8d4cc">It's stopped raining.</span><br><span style="color:#a9a3cf">No tick. No rain. No score. Walk the city with REM, then take the chair.</span>`;
+    else $('titlecard').innerHTML = `<b>${ACTS[CHAPTER.act] || ''}</b><br>${CHAPTER.place}<br><span style="color:#a9a3cf">${NL ? NL.line : ''}</span>`;
+    // the controls are taught on the first night; later nights only need them if this is somebody's first sitting
+    const seasoned = PROG.nights && PROG.nights[1] && PROG.nights[1].done;
+    for (const el of document.querySelectorAll('#title .controls')) el.classList.toggle('hidden', !!seasoned || !!CHAPTER.final);
+  }
   if (CHAPTER.hub) $('startbtn').textContent = 'SIT';
+  if (CHAPTER.final) $('startbtn').textContent = 'WALK';
   $('newbtn').classList.toggle('hidden', !has);
 }
 let confirmNew = false, armWasPaused = false;
@@ -3495,8 +3566,9 @@ window.__dbg = {
     for (const q of SEARCH) { q.t = 9; } if (S.kind === 'hold') M.p = S.time; if (M.boss && !M.boss.dead) { M.boss.watched = false; damageEnemy(M.boss, 99999, null, 0, 'hit'); }
     if (S.kind === 'lockdown') M.left = 0; if (['flood', 'escort', 'sight', 'wipe'].includes(S.kind)) M.done = true; if (S.kind === 'walk') { hero.body.position.set(S.to[0], 0.9, S.to[1]); }
     for (const R of RELAYS) if (R.alive) hitRelay(R, 9999); for (const c of CAGES) if (!c.freed) { const d = c.door; d.pinned = false; d.body.type = CANNON.Body.DYNAMIC; d.body.mass = DEFS.cagedoor.mass; d.body.updateMassProperties(); d.body.position.x += 3; }
-    G.waveQueue.length = 0; return S.kind; },
+    if (!/auditor/.test(S.kind)) G.waveQueue.length = 0; return S.kind; },
   nextTarget: () => { const nx = G.zone + 1; if (nx < ZONES.length) { const r = ZONES[nx].rects[0]; return [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2]; } const ex = level.exit || level.mothDoor; return ex ? [ex.x, ex.z] : null; },
+  zones: () => ZONES.map(Z => { const r = Z.rects[Z.rects.length - 1]; return { name: Z.name, c: [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2] }; }),
   killAny: () => { for (const e of [...G.enemies]) if (!e.dead) { e.watched = false; damageEnemy(e, 99999, null, 0, 'hit'); } },
   dlg: () => [DLG.cur && DLG.cur.t, ...DLG.q.map(l => l.t)].filter(Boolean),
   drift: () => G.drift && G.drift.stats(),

@@ -358,7 +358,7 @@ const _e = new THREE.Euler();
 export function updateEnemyVisual(e, dt) {
   if (e.def.drone) return updateDroneVisual(e, dt);
   const b = e.body, B = e.bones, s = e.def.scale;
-  e.root.position.set(b.position.x, b.position.y, b.position.z);
+  e.root.position.set(b.position.x, b.position.y - (e.type === 'diver' && e.state === 'rise' ? (1 - Math.min(1, e.stateT / 0.7)) * 1.9 : 0), b.position.z);
   // glitch: the body stutters sideways and drops frames, like corrupted video
   if (e.glitchT > 0) {
     e.glitchT -= dt;
@@ -412,6 +412,18 @@ export function updateEnemyVisual(e, dt) {
         _pole.set(_p.x - _left.x * 0.4 - fx * 0.5, _p.y + 0.1, _p.z - _left.z * 0.4 - fz * 0.5);
         twoBoneIK(B.rU, B.rF, B.rH, _t, _pole, k);
       } else { _t.set(hp.x, 1.1, hp.z); aimArm(B.rU, B.rF, B.rH, _t, 1, 0.9); }
+    }
+    if (e.type === 'orderly' && (e.state === 'grab' || e.state === 'strike') && B.rU && B.lU) {
+      // both hands reach for her arm, then close
+      const k = e.state === 'grab' ? Math.min(1, e.stateT / 0.35) : Math.max(0, 1 - e.stateT / 0.6);
+      _t.set(hp.x, 1.15, hp.z); aimArm(B.rU, B.rF, B.rH, _t, k, 0.95); aimArm(B.lU, B.lF, B.lH, _t, k, 0.95);
+      if (B.spine) { _f.set(fz, 0, -fx); bendBone(B.spine, _f, 0.22 * k); }
+    }
+    if (e.type === 'diver' && B.spine) {
+      // crouch low before the tackle, drive flat through it
+      const c = e.state === 'crouch' ? Math.min(1, e.stateT / 0.3) : e.state === 'lunge' ? 1 : e.state === 'rise' ? Math.max(0, 1 - e.stateT / 0.7) : 0;
+      if (c > 0) { _f.set(fz, 0, -fx); bendBone(B.spine, _f, (e.state === 'lunge' ? 0.75 : 0.5) * c); }
+      if (e.state === 'lunge' && B.rU && B.lU) { _t.set(hp.x, 0.9, hp.z); aimArm(B.rU, B.rF, B.rH, _t, 1, 0.9); aimArm(B.lU, B.lF, B.lH, _t, 1, 0.9); }
     }
     if (e.shield && e.shieldUp) shieldPose(e, fx, fz);
     if (e.type === 'marksman' && e.gear.rifle && B.rU && B.lU) {
@@ -531,7 +543,7 @@ export function updateEnemyVisual(e, dt) {
   e.ring.position.set(b.position.x, 0.025, b.position.z);
   if (e.ring.userData.spin) e.ring.rotation.z += dt * e.ring.userData.spin;
   if (e.pop > 0) { e.pop -= dt; if (e.pop <= 0) setEnemyGlow(e, e.glow); }
-  const tele = e.state === 'windup' || e.state === 'aim' || e.state === 'throw' || e.state === 'slamWind' || e.state === 'chargeWind';
+  const tele = e.state === 'windup' || e.state === 'aim' || e.state === 'throw' || e.state === 'slamWind' || e.state === 'chargeWind' || e.state === 'grab' || e.state === 'crouch' || e.state === 'flameWind';
   e.tele = (e.tele || 0) + ((tele ? 1 : 0) - (e.tele || 0)) * Math.min(1, dt * 10);
   if (e.dead) { e.ringDie = Math.max(0, (e.ringDie ?? 0.2) - dt); if (e.ring.material.color) e.ring.material.color.lerp(_grey, Math.min(1, dt * 12)); }
   e.ring.material.opacity = e.dead ? 0.8 * Math.max(0, e.ringDie / 0.2) : (e.state === 'spawn' ? Math.min(1, e.spawnT * 2) : 0.85 + e.tele * 0.6);

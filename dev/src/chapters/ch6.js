@@ -11,12 +11,13 @@ const WHITE = '#e6e2da';
 const world = {
   seed: 6059,
   lampCol: 0xd8f2ff,
+  facade: { tex: 'plaster_wall', col: [0.92, 0.9, 0.86] },
   zones: [
     { id: 'dock', name: 'CHARTER DOCK', kind: 'pier', rects: [[-10, 10, -20, 26, { openW: true, openE: true, openS: true }]], start: [0, 21], h: [5, 7],
       props: [['crate', -7.5, 14, 0.2], ['crate', -6.8, 13.3, 1.1], ['barrel', 8, 4, 0], ['barrel', 7.4, 3.4, 1], ['box', -7, -8, 0], ['box', 7.6, -14, 0], ['barrier', 2, -2, 0.3], ['drum', -8, 22, 0]] },
     { id: 'lawn', name: 'THE LAWN', kind: 'island', rects: [[-26, 26, -66, -20]], start: [0, -23], h: [8, 12], wall: 'plaster_wall', wallTint: WHITE, noStore: true, census: true,
       props: [['barrier', -12, -30, 0.2], ['barrier', 12, -32, -0.2], ['crate', -22, -60, 0.1], ['crate', -21.3, -60.8, 1.2], ['barrel', 22, -60, 0], ['box', -16, -44, 0], ['box', 17, -46, 0], ['utility', 24.5, -40, -Math.PI / 2], ['trash', -24, -26, 0], ['car', -18, -36, 0.3]] },
-    { id: 'intake', name: 'INTAKE', kind: 'hall', indoor: true, rects: [[-4, 4, -74, -66, { name: 'INTAKE DOORS' }], [-18, 18, -102, -74]], start: [0, -69], wallH: 6.5, colStep: 9, wall: 'plaster_wall', wallTint: WHITE, keepClear: [[-12, -80, 3], [12, -96, 3], [0, -88, 3]],
+    { id: 'intake', name: 'INTAKE', kind: 'hall', indoor: true, rects: [[-4, 4, -74, -66, { name: 'INTAKE DOORS' }], [-18, 18, -102, -74]], start: [0, -69], wallH: 6.5, colStep: 9, wall: 'plaster_wall', wallTint: '#bdb9b1', atmo: ['#8a9094', 0.32, 0.2, '#101416', 0.02, 1.05, 0.2, 4, 0.06], keepClear: [[-12, -80, 3], [12, -96, 3], [0, -88, 3]],
       props: [['box', -16, -100, 0], ['box', 16, -76, 0], ['trash', -16, -76, 0], ['bag', 15, -100, 0]] },
     { id: 'protocol', name: 'THE PROTOCOL ROOM', kind: 'hall', indoor: true, census: true, rects: [[-4, 4, -110, -102, { name: 'PROTOCOL CORRIDOR' }], [-16, 16, -138, -110]], start: [0, -105], wallH: 7, columns: false, wall: 'plaster_wall', wallTint: '#d8dde2',
       props: [['crate', -14, -136, 0.2], ['crate', 14, -112, 0.4], ['barrel', 14, -136, 0], ['box', -14, -112, 0]] },
@@ -37,7 +38,11 @@ const world = {
     floodMast(C, H, -8.8, -18, 10, 0xd8f2ff, 0.4); floodMast(C, H, 8.8, 10, 10, 0xd8f2ff, -2.6);
     // the lawn: white paths and clipped hedges (low boxes), cold lamps
     const hedge = new THREE.MeshStandardMaterial({ color: 0x1d3322, roughness: 0.9 });
-    for (const [x, z, w, d] of [[-14, -40, 8, 1.2], [14, -40, 8, 1.2], [-14, -52, 8, 1.2], [14, -52, 8, 1.2]]) { H.mesh(new THREE.BoxGeometry(w, 0.9, d), hedge, x, 0.45, z); H.stat(x, 0.45, z, w / 2, 0.45, d / 2); }
+    const turf = H.pbr('gravel_floor_02', 3, 2, { color: new THREE.Color(0.32, 0.5, 0.3) });
+    for (const [x, z] of [[-15, -38], [15, -38], [-15, -54], [15, -54]]) {
+      const bed = H.mesh(new THREE.BoxGeometry(11, 0.16, 7), turf, x, 0.08, z); bed.receiveShadow = true;
+      for (const [hx, hz, w, d] of [[x, z - 3.6, 11, 0.7], [x + (x < 0 ? -5.6 : 5.6), z, 0.7, 7.9]]) { H.mesh(new THREE.BoxGeometry(w, 0.85, d), hedge, hx, 0.42, hz); H.stat(hx, 0.42, hz, w / 2, 0.42, d / 2); }
+    }
     scanArch(C, H, 0, -66.4, 3.6);
     // intake: booths along the west wall, the chair log desk, the consent desk
     desks(C, H, -16, 16, -100, -76, 4.2, 5, [[-12, -80, 3], [12, -96, 3], [0, -88, 3], [0, -74, 4]]);
@@ -93,7 +98,7 @@ export const CH6 = {
             [12, -94.6, 'The chair log. Subject One: D. OKORO, locked read-only. Subject Zero: I. CALLOWAY, 27 Hz. Then one red line: ALL RECORDS LOST, NIGHT OF THE 14TH. The log starts again on the 15th. Same staff. Same handwriting.']],
           say: [['halden', 'Those are private, Miss Calloway. They\'re yours, but they\'re private.']] },
       ],
-      clear: [['null', 'Same staff. Same handwriting. The night after everything was lost.'], ['rem', 'Somebody wrote them back the next morning. Every smile on this island is a copy.'], ['halden', 'The Protocol room is ready for you. It always is.']],
+      clear: [['null', 'Same staff. Same handwriting. The night after everything was lost.'], ['rem', 'Somebody wrote them back the next morning. Every smile on this island is a copy.'], ['null', 'Okoro. Subject One. That\'s the Auditor.'], ['rem', 'Dash. The suit answers "present" for him; it\'s all that keeps him on the tick. He wrote FOR THE MONEY on your form so nobody would read the real reason. His hand on the ferry, too.'], ['halden', 'The Protocol room is ready for you. It always is.']],
       next: 'THE PROTOCOL ROOM',
       onClear: 'consent',
       frags: [[17.4, -101.4, 'A man in the next booth with his eyes open, not blinking. "One," he said. "One." They wrote OKORO on his door.']],
@@ -103,7 +108,7 @@ export const CH6 = {
       relayAt: [[-10, -116], [10, -116], [-10, -132], [10, -132]],
       enter: [['halden', 'Protocol engaged. Subject Zero, please return to the tick.'], ['rem', 'It\'s pulling you down to nine. Break the pylons before it has you thinking at their speed.']],
       steps: [
-        { kind: 'relays', sub: 'BREAK THE PROTOCOL', label: 'PYLONS', pull: [0, -124], pullK: 10, heat: 3, list: ['orderly', 'orderly', 'warden'], trickle: ['orderly', 'marksman', 'lobber', 'warden', 'clerk'], every: 6, cap: 6,
+        { kind: 'relays', sub: 'BREAK THE PROTOCOL', label: 'PYLONS', pull: [0, -124], pullK: 18, heat: 3, list: ['orderly', 'orderly', 'warden'], trickle: ['orderly', 'marksman', 'lobber', 'warden', 'clerk'], every: 6, cap: 6,
           say: [['halden', 'Nine times a second, Iris. Like everyone. It\'s restful.']] },
       ],
       clear: [['null', 'Three thoughts to their one. That\'s all I was to them.'], ['rem', 'That\'s all you were to Halden. Sea door\'s open. The old light.']],

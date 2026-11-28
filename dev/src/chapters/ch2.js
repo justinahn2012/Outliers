@@ -64,14 +64,14 @@ export const CH2 = {
         { kind: 'wave', sub: 'THEY KNOW WHERE YOU\'RE GOING', list: ['counter', 'lobber', 'counter', 'marksman', 'clerk'],
           say: [['rem', 'Clerk. It stamps things so you can\'t hold them. Throw it, or wait it out.']] },
       ],
-      clear: [['rook', 'Yard gate\'s on the yard\'s own relays. Knock them over and it lapses.'], ['null', 'You\'re very calm about this, Inspector.'], ['rook', 'I write things down. It helps.']],
+      clear: [['rook', 'Yard gate\'s on the yard\'s own relays. Knock them over and it lapses.'], ['null', 'You\'re very calm about this, Inspector.'], ['rook', 'I write things down. It helps. Your edits come up on the band with no author. Author NULL. That\'s what they call you now.'], ['null', 'Null.'], ['rem', 'Suits you. Nobody can pick you out of a list.']],
       next: 'INTO THE YARD',
       frags: [[-6.6, 26, 'Moth at your office door, 2058. Rain on his hat. A paper policy for a house the Ledger says was never there.'], [6.6, -28, 'Counting stairs as a kid. Fourteen. Always fourteen. Always someone saying you\'d got it wrong.']],
     },
     { // 1 DEPOSITORY YARD
       spawns: [[-18, -60], [18, -60], [0, -62], [-19, -40], [19, -42], [-10, -36], [10, -34]],
       relayAt: [[-14, -55], [14, -50], [-2, -42]],
-      enter: [['rem', 'Three relays renewing the yard. You know this one. Hit them with something heavy: an accident sticks.']],
+      enter: [['rem', 'Three relays renewing the yard. You know this one. Hit them with something heavy: an accident sticks.'], ['null', 'Or I lift myself over the fence.'], ['rem', 'One jump, one memory. Everything you write on yourself goes straight into your head. Walls are cheaper.']],
       steps: [
         { kind: 'relays', sub: 'BREAK THE YARD RELAYS', list: ['counter', 'counter', 'warden'], trickle: ['counter', 'marksman', 'lobber', 'clerk'], every: 6, cap: 5,
           say: [['radio', 'Depository yard. Hold the relays. Conversion is on schedule.']] },

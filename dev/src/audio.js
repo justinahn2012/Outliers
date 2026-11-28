@@ -323,6 +323,20 @@ export const sfx = {
   write(p) { play('write', { at: p }); play('glitch', { at: p, gain: 0.4, delay: 0.03 }); },
   tear(p) { play('tear', { at: p }); duck(0.3, 0.5); },
   evict() { play('evict'); play('glitch', { gain: 0.8 }); duck(0.6, 1.5); },
+  // set pieces of the later nights, built from the same takes (pitched and layered)
+  seaWrite(p) { play('hang', { at: p, rate: 0.62, gain: 0.7 }); play('splash', { at: p, rate: 0.55, gain: 0.6, delay: 0.12 }); },
+  floodStart() { play('release', { rate: 0.45, gain: 0.9 }); play('boom', { rate: 0.4, gain: 0.7, delay: 0.05 }); duck(0.5, 1.2); },
+  flood(p) { play('splash', { at: p, rate: 0.45 + Math.random() * 0.2, gain: 0.95, force: true }); },
+  pull(p) { play('charge', { at: p, rate: 0.55, gain: 0.45 }); },
+  restrain(p) { play('slam', { at: p, rate: 1.35, gain: 0.5 }); play('glitch', { gain: 0.3 }); },
+  lunge(p) { play('throw', { at: p, rate: 0.7 }); play('splash', { at: p, gain: 0.6, delay: 0.05 }); },
+  rise(p) { play('splash', { at: p, rate: 0.75, gain: 0.8 }); },
+  sighted() { play('radio'); play('beep', { rate: 1.5, force: true, delay: 0.08 }); play('beep', { rate: 1.5, force: true, delay: 0.22 }); },
+  camBreak(p) { play('glassBig', { at: p }); play('glitch', { at: p, gain: 0.5 }); },
+  flame(p) { play('surge', { at: p, rate: 0.5, gain: 0.5 }); },
+  wipeTick() { play('tag', { rate: 0.5 + Math.random(), force: true, gain: 0.55 }); },
+  wipeEnd() { play('release', { rate: 0.7 }); play('boom', { rate: 0.35, gain: 0.8 }); duck(0.9, 3); },
+  writeBack(p) { play('write', { at: p, rate: 0.85 }); play('levelup', { delay: 0.25, gain: 0.7 }); },
 };
 export function audioStats() { return { state: ctx ? ctx.state : 'none', load: loadState, bufs: BUF.size, of: Object.keys(SFX.files).length, loops: Object.keys(LOOPS), voices: allVoices.length, freeze: freezeK }; }
 

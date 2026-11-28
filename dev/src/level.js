@@ -12,6 +12,8 @@ import { drawLedger, drawTally, ledgerFit } from './ledger.js';
 export function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 let seed = 1337;
 export function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+// a night can force its facades (Halden is all white plaster)
+export const FACADE = { force: null };
 export function setSeed(s) { seed = s; }
 const cloneTex = (t, rx, ry) => { const c = t.clone(); c.repeat.set(rx, ry); c.needsUpdate = true; return c; };
 
@@ -332,6 +334,7 @@ export function buildLevel(scene, world, wet, CH) {
   // street stays the brightest band, upper floors go dark and lit windows pop
   const brick = (w, h, rot) => {
     const r = rnd(); let m, tile;
+    if (FACADE.force) { const f = FACADE.force; m = pbr(f.tex || 'plaster_wall', w / (tile = f.tile || 3.2), h / (f.tile || 3.2), { color: new THREE.Color(...(f.col || [1, 1, 1])).multiplyScalar(0.85 + r * 0.3) }); m.userData.falloff = true; m.userData.tile = tile; return m; }
     if (r < 0.42) m = pbr('dark_brick_wall', w / (tile = 2.6), h / 2.6);
     else if (r < 0.62) m = pbr('red_brick', w / (tile = 2.2), h / 2.2, { color: new THREE.Color(0.62, 0.55, 0.52) });
     else if (r < 0.82) m = pbr('factory_brick', w / (tile = 2.4), h / 2.4, { color: new THREE.Color(0.8, 0.76, 0.72) });

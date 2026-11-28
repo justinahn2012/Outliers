@@ -86,13 +86,13 @@ export const CH3 = {
         { kind: 'lamplighter', sub: 'THE SECOND LAMP', list: ['lamplighter', 'marksman', 'lobber', 'warden'],
           say: [['radio', 'Second lamp. Find the heat.']] },
       ],
-      clear: [['rook', 'Gate nine\'s the sidings. Every car that came through this yard since forty-nine has a paper waybill in an office car.'], ['null', 'Nobody converted the freight.'], ['rook', 'Nobody thought freight would matter.']],
+      clear: [['rook', 'My notebook\'s disagreed with their Ledger for six years. Little things. Today it\'s going to disagree with something big.'], ['rook', 'Gate nine\'s the sidings. Every car that came through this yard since forty-nine has a paper waybill in an office car.'], ['null', 'Nobody converted the freight.'], ['rook', 'Nobody thought freight would matter.']],
       next: 'THE SIDINGS',
       frags: [[-25.4, -31, 'The count on the screen going up by one when you were born. Your mother kept the clipping. Paper.'], [25.4, -73, 'Weil cutting a ribbon on this ground. You were in the crowd. Everyone was in the crowd.']],
     },
     { // 2 THE SIDINGS
       spawns: [[2, -114], [38, -114], [20, -114], [2, -82], [38, -82], [30, -112]],
-      enter: [['rem', 'Three office cars, doors open. Read the waybills. They\'re paper, so they\'re true.']],
+      enter: [['rem', 'Three office cars, doors open. Read the waybills. They\'re paper, so they\'re true.'], ['null', 'I could print myself a Tally and walk in the front gate.'], ['rem', 'Then you\'d be countable. One more counted is one closer to final.']],
       steps: [
         { kind: 'search', sub: 'READ THE WAYBILLS', label: 'WAYBILLS', list: ['counter', 'marksman'], trickle: ['counter', 'marksman', 'lobber', 'clerk'], every: 8, cap: 4,
           spots: [[17.4, -101.8, 'WAYBILL 52-0412. Coal for the Tidelines gasworks. Delivered the week after the flood. Signed for.'],
@@ -115,14 +115,14 @@ export const CH3 = {
             [-30, -97.4, 'In the margin of the memo, green ink, 2056: Not for release. C.W.']],
           say: [['radio', 'Tally office. Get her away from the printer.']] },
       ],
-      clear: [['null', 'The flood never happened.'], ['rem', 'Nobody flooded. They just stopped looking.'], ['null', 'Sixty thousand people. And nobody ordered it.'], ['rook', 'She buried it, though. Her initials. The count board\'s south of here. She\'ll be on it at dawn.']],
+      clear: [['null', 'The flood never happened.'], ['rem', 'Nobody flooded. They just stopped looking.'], ['null', 'Every chip in the city kept a copy of them.'], ['rem', 'Keeping a copy isn\'t looking. Their own chips ran late, and nobody else looked.'], ['null', 'Sixty thousand people. And nobody ordered it.'], ['rook', 'She buried it, though. Her initials. The count board\'s south of here. She\'ll be on it at dawn.']],
       next: 'THE COUNT BOARD',
       onClear: 'printout',
       frags: [[-33.4, -112, 'Your mother saying the Tidelines were rough. "Don\'t go down to the basin, love." Then never saying the word again.']],
     },
     { // 4 THE COUNT BOARD
       spawns: [[-45, -158], [-1, -158], [-23, -158], [-45, -126], [-1, -126]],
-      relayAt: [[-36, -150], [-10, -150], [-23, -138]],
+      relayAt: [[-36, -148], [-10, -148], [-23, -154]],
       enter: [['radio', 'Count beacons on line. Morning Count in four hours. Hold the board.'], ['rem', 'Three beacons feed the board. Knock them out and the number has nobody to say it.'], ['null', 'Who\'s on the gantry?']],
       steps: [
         { kind: 'relays', sub: 'BREAK THE COUNT BEACONS', label: 'BEACONS', list: ['lamplighter', 'counter', 'counter'], trickle: ['counter', 'marksman', 'lobber', 'warden', 'clerk'], every: 6, cap: 6,

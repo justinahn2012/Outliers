@@ -6,14 +6,16 @@ import * as CANNON from 'cannon-es';
 import { G, GRP, ALL } from './state.js';
 
 const CIVIC = '#bff6ff';
-const PLATES = [
+const PLATES1 = [
   [12.4, -6.2, 'SIDE STREET', 9], [-7.9, -26.2, 'PIER 9 MARKET', 22], [4.4, -76.2, 'YARD ROAD', 31], [43.8, -30.4, 'TRAM LINE', 12],
   [7.4, -42.4, 'TRAM CUT', 12], [14.4, -110.2, 'TRANSIT SHED', 40], [-12.4, 24.2, 'HARROW ST', 14], [-20.6, -104.4, 'FERRY PIER', 44],
 ];
-const KIOSKS = [[-11.9, -3, Math.PI / 2], [11.9, 9.5, -Math.PI / 2], [60.4, -16, -Math.PI / 2], [12.9, -100, -Math.PI / 2]];
-const POSTS = [[-11.9, 13.2], [-11.9, 14.0], [-11.9, 14.8], [6.9, -30.2], [6.9, -31.0], [12.9, -109.5], [12.9, -110.3], [18, -81.6], [19, -81.6], [20, -81.6]];
+const KIOSKS1 = [[-11.9, -3, Math.PI / 2], [11.9, 9.5, -Math.PI / 2], [60.4, -16, -Math.PI / 2], [12.9, -100, -Math.PI / 2]];
+const POSTS1 = [[-11.9, 13.2], [-11.9, 14.0], [-11.9, 14.8], [6.9, -30.2], [6.9, -31.0], [12.9, -109.5], [12.9, -110.3], [18, -81.6], [19, -81.6], [20, -81.6]];
 
-export function makeFurniture(scene, world) {
+export function makeFurniture(scene, world, spec = null) {
+  const PLATES = spec ? spec.plates : PLATES1, KIOSKS = spec ? spec.kiosks : KIOSKS1, POSTS = spec ? spec.posts : POSTS1;
+  if (!PLATES.length && !KIOSKS.length && !POSTS.length) return { plates: null };
   // ---- plates: an atlas of 8 (512 x 128 cells), cyan-white type on dark glass
   const [c, x] = (() => { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; return [cv, cv.getContext('2d')]; })();
   x.clearRect(0, 0, 1024, 512);
@@ -25,7 +27,7 @@ export function makeFurniture(scene, world) {
     x.font = "600 22px Inter, sans-serif"; x.globalAlpha = 0.8; x.fillText('BLK ' + blk, ox + 28, oy + 96); x.globalAlpha = 1;
   });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const geo = new THREE.PlaneGeometry(1.2, 0.4), n = PLATES.length, cell = new Float32Array(n * 2);
+  const geo = new THREE.PlaneGeometry(1.2, 0.4), n = Math.max(1, PLATES.length), cell = new Float32Array(n * 2);
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, color: new THREE.Color(1.25, 1.25, 1.25), side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute vec2 aCell;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = (uv + aCell) * vec2(0.5, 0.25);'); };
   mat.customProgramCacheKey = () => 'plates';
@@ -60,4 +62,28 @@ export function makeFurniture(scene, world) {
     const b = new CANNON.Body({ mass: 0, collisionFilterGroup: GRP.STATIC, collisionFilterMask: ALL }); b.addShape(new CANNON.Cylinder(0.09, 0.09, 1.1, 8)); b.position.set(px, 0.55, pz); world.addBody(b);
   }
   return { plates: im };
+}
+
+// the same furniture for the generated nights: a corner plate where each street or square begins, a couple of kiosks on
+// long kerbs, e-bike posts in threes. Never in halls, rooms, the dark, the basin or the present.
+export function furnitureFor(zones, seed = 1) {
+  let s = seed >>> 0 || 1; const R = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 10000) / 10000; };
+  const plates = [], kiosks = [], posts = [];
+  zones.forEach((Z, zi) => {
+    const clear = (x, z, r) => !(Z.props || []).some(p => Math.hypot(p[1] - x, p[2] - z) < r);
+    if (!['street', 'plaza', 'yard', 'lane', 'pier', 'island'].includes(Z.kind) || Z.dark || Z.indoor) return;
+    const r = Z.rects[Z.rects.length - 1], [x0, x1, z0, z1] = r, o = r[4] || {};
+    if (plates.length < 8) plates.push([x0 + (o.openW ? 2.2 : 1.3), z1 - 1.6, Z.plate || Z.name.replace(/^THE /, ''), 7 + zi * 4 + Math.floor(R() * 3)]);
+    if (Z.kind === 'street' || Z.kind === 'plaza') {
+      const longZ = (z1 - z0) >= (x1 - x0);
+      for (let k = 0; k < 2; k++) {
+        const t = 0.3 + k * 0.4 + R() * 0.1, side = (k + zi) % 2 ? 1 : -1;
+        const k3 = longZ ? [side > 0 ? x1 - 0.9 : x0 + 0.9, z0 + (z1 - z0) * t, side > 0 ? -Math.PI / 2 : Math.PI / 2] : [x0 + (x1 - x0) * t, z0 + 0.9, 0];
+        if (clear(k3[0], k3[1], 1.4)) kiosks.push(k3);
+      }
+      const px = (zi % 2 ? x0 + 0.9 : x1 - 0.9), pz = z0 + (z1 - z0) * (0.55 + R() * 0.2);
+      for (let k = 0; k < 3; k++) if (clear(px, pz + k * 0.8, 0.9)) posts.push([px, pz + k * 0.8]);
+    }
+  });
+  return { plates, kiosks, posts };
 }

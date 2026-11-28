@@ -16,8 +16,15 @@ function textTex(H, text, opts = {}) {
 }
 export { textTex };
 
+// a panel that faces the camera (south) hangs between the camera and anyone who has walked past it: fade it out then
+export function behindFade(C, meshes, z, ry) {
+  if (Math.cos(ry) < 0.7) return;
+  const mats = [], objs = []; for (const m of meshes) if (m && m.material) { const ms = Array.isArray(m.material) ? m.material : [m.material]; for (const q of ms) { mats.push(q); } objs.push(m); m.userData.noBatch = true; C.L.noBatch.push(m); }
+  if (mats.length) C.L.fades.push({ objs, test: (c) => c.z < z - 0.8, low: 0, mats });
+}
 export function bigSign(C, H, text, color, x, y, z, ry, w, h, sub) {
   const r = C.sign(text, color, false, x, y, z, ry, w, h, sub);
+  behindFade(C, r, z, ry);
   C.addSpot(x + Math.sin(ry) * 1.2, y - 0.6, z + Math.cos(ry) * 1.2, new THREE.Color(color).getHex(), 6, 9, 2);
   return r;
 }
@@ -59,14 +66,14 @@ export function vat(C, H, x, z, r) {
   const [c, g] = H.canvas(256, 256);
   for (let i = 0; i < 900; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 124; g.fillStyle = `rgba(${200 + Math.random() * 40},${190 + Math.random() * 40},${170 + Math.random() * 30},0.9)`; g.save(); g.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); g.rotate(Math.random() * 6); g.fillRect(-6, -4, 12, 8); g.restore(); }
   const pulpT = new THREE.CanvasTexture(c);
-  const pulp = new THREE.Mesh(new THREE.CircleGeometry(r * 0.97, 40), new THREE.MeshStandardMaterial({ map: pulpT, color: 0xb8ab96, roughness: 0.95, emissive: new THREE.Color(0.5, 0.18, 0.04), emissiveIntensity: 0.6 }));
+  const pulp = new THREE.Mesh(new THREE.CircleGeometry(r * 0.97, 40), new THREE.MeshStandardMaterial({ map: pulpT, color: 0xb8ab96, roughness: 0.95, emissive: new THREE.Color(0.5, 0.18, 0.04), emissiveIntensity: 0.28 }));
   pulp.rotation.x = -Math.PI / 2; pulp.position.set(x, 1.9, z); C.scene.add(pulp); pulp.userData.noBatch = true; C.L.noBatch.push(pulp);
   const glow = new THREE.Mesh(new THREE.RingGeometry(r * 0.2, r * 0.95, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 0.6, 0.15), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   glow.rotation.x = -Math.PI / 2; glow.position.set(x, 1.93, z); C.scene.add(glow); C.L.noBatch.push(glow);
   H.statCyl(x, 1.2, z, r, 2.4);
-  const sp = C.addSpot(x, 3.2, z, 0xff7a2a, 30, 14, 2, 0.4);
+  const sp = C.addSpot(x, 4.6, z, 0xff7a2a, 11, 14, 2, 0.4);
   const prev = C.L.updateExtra;
-  C.L.updateExtra = (dt, center) => { if (prev) prev(dt, center); pulp.rotation.z += dt * 0.25; glow.material.opacity = 0.2 + Math.sin(G_t()) * 0.05; };
+  C.L.updateExtra = (dt, center) => { if (prev) prev(dt, center); pulp.rotation.z += dt * 0.25; glow.material.opacity = 0.1 + Math.sin(G_t()) * 0.03; };
   return sp;
 }
 const G_t = () => (performance.now() / 1000) * 3.1;
@@ -149,5 +156,6 @@ export function countBoard(C, H, x, y, z, ry, w, h, getText) {
   const prev = C.L.updateExtra; let acc = 0;
   C.L.updateExtra = (dt, center) => { if (prev) prev(dt, center); acc += dt; if (acc > 0.25) { acc = 0; draw(); } };
   C.addSpot(x + Math.sin(ry) * 5, y - h / 2, z + Math.cos(ry) * 5, 0xff9a1a, 6, 14, 2);
+  behindFade(C, [m], z, ry);
   return m;
 }

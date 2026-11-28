@@ -16,7 +16,7 @@ const world = {
       props: [['car', 5.2, -26, 0.05], ['car', -5, -46, Math.PI], ['car', 5.4, -66, 0.1], ['barrier', -2, -36, 0.3], ['barrier', 2, -56, 1.3], ['trash', 7.6, -20, 0], ['trash', -7.6, -60, 0], ['box', 7.2, -42, 0], ['barrel', -6.8, -30, 0], ['crate', -6.9, -76, 0.2], ['utility', -8, -50, Math.PI / 2]] },
     { id: 'plaza', name: 'THE PLAZA COUNT', kind: 'plaza', census: true, rects: [[-26, 26, -128, -84]], start: [0, -87], h: [12, 20],
       props: [['barrier', -12, -96, 0.2], ['barrier', 12, -98, -0.2], ['barrier', -6, -116, 1.4], ['crate', -22, -122, 0.1], ['crate', 23, -90, 0.4], ['barrel', 24, -122, 0], ['drum', -24, -90, 0], ['box', -17, -106, 0], ['box', 18, -106, 0], ['car', -19, -100, 0.3], ['car', 19, -118, 2.9]] },
-    { id: 'roof', name: 'ROOK\'S ROOF', kind: 'yard', rects: [[26, 32, -112, -104, { name: 'FIRE STAIR' }], [32, 56, -124, -96]], start: [28, -108], h: [4, 6], floor: 'tarred_gravel', lamps: false,
+    { id: 'roof', name: 'ROOK\'S ROOF', kind: 'yard', rects: [[26, 32, -112, -104, { name: 'FIRE STAIR' }], [32, 56, -124, -96]], start: [28, -108], h: [2.5, 5], floor: 'tarred_gravel', lamps: false, noStore: true, bare: true, lit: 0.15, cables: false, masts: false,
       props: [['crate', 34, -98, 0.2], ['crate', 34.7, -98.6, 1.1], ['barrel', 54, -98, 0], ['box', 54, -122, 0], ['drum', 34, -122, 0], ['bag', 44, -122, 0]] },
   ],
   gates: [
@@ -28,7 +28,7 @@ const world = {
   build(C, H) {
     // the dry rooms under Pier 9: cots, oil lamps, the eleven's things
     for (const [x, z] of [[-5, -4], [5, -4], [-5, 4]]) { H.mesh(new THREE.BoxGeometry(2, 0.4, 0.9), new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.9 }), x, 0.2, z); H.stat(x, 0.2, z, 1, 0.2, 0.45); }
-    for (const [x, z] of [[-6, 0], [6, 0], [0, -9], [0, 8], [-5, 8], [5, -8]]) C.addSpot(x, 3.0, z, 0xffb070, 16, 10, 2);
+    for (const [x, z] of [[-6, 0], [6, 0], [0, -9], [0, 8], [-5, 8], [5, -8]]) C.addSpot(x, 3.0, z, 0xffb070, 9, 10, 2);
     deskLamp(C, H, 4.6, 6.4);
     figure(C, H, 'uncounted', -2, 1, 0.3); figure(C, H, 'uncounted', 2.4, -1, -0.4, { f: true }); figure(C, H, 'uncounted', -4, -7, 0.1, { pose: 'crouch' });
     // Harrow under lockdown: the feed on the buildings, FINAL COUNT everywhere
@@ -42,6 +42,12 @@ const world = {
     gasLamp(C, H, -23, -120);
     // Rook's roof: a tarpaper roof with skylights, the camera on a tripod, one more witness beside him
     floodMast(C, H, 55, -124, 7, 0xffbf80, -0.8);
+    // roof furniture: a water tank on legs, vents, an AC bank, a parapet on the street side
+    const zinc = new THREE.MeshStandardMaterial({ color: 0x4a4e52, roughness: 0.5, metalness: 0.7 });
+    H.mesh(new THREE.CylinderGeometry(1.4, 1.4, 2.2, 18), new THREE.MeshStandardMaterial({ color: 0x3a2c20, roughness: 0.85 }), 36, 2.6, -100); H.statCyl(36, 1.5, -100, 1.5, 3);
+    for (const [lx, lz] of [[35, -101], [37, -101], [35, -99], [37, -99]]) H.mesh(new THREE.BoxGeometry(0.15, 1.5, 0.15), zinc, lx, 0.75, lz);
+    for (const [vx, vz] of [[42, -98.5], [45, -98.5], [53, -116], [53, -119]]) { H.mesh(new THREE.BoxGeometry(1.1, 0.9, 1.1), zinc, vx, 0.45, vz); H.stat(vx, 0.45, vz, 0.55, 0.45, 0.55); }
+    H.mesh(new THREE.BoxGeometry(24, 0.9, 0.35), new THREE.MeshStandardMaterial({ color: 0x5a5650, roughness: 0.9 }), 44, 0.45, -123.8); H.stat(44, 0.45, -123.8, 12, 0.45, 0.18);
     figure(C, H, 'rook', 48, -110, -2.2); figure(C, H, 'uncounted', 49.6, -111.2, -2.6, { f: true });
     deskLamp(C, H, 46.4, -112.4);
   },
@@ -56,7 +62,7 @@ export const CH7 = {
       spawns: [[0, -11], [-7, -11], [7, -11]], dark: true,
       enter: [['weil', 'Final Count. Dawn, day four. A sighting by anyone is a sighting by everyone. Stand at your window and be counted.'],
         ['moth', 'They\'re searching rooms. Ours too. Get them to the basin, the steps under the plaza. Nothing can post down there.'],
-        ['null', 'Eleven people across a city that\'s looking.'], ['rem', 'You\'ve done harder. You don\'t remember it, but you have.']],
+        ['null', 'Eleven people across a city that\'s looking.'], ['rem', 'You\'ve done harder. You don\'t remember it, but you have.'], ['moth', 'When it seals, that\'s it. Nobody new, nobody back, nobody dies, and nothing that happened before is kept. They\'ll never find us after that. Nobody will look.']],
       steps: [
         { kind: 'wave', sub: 'THEY\'RE IN THE DRY ROOMS', list: ['counter', 'counter', 'marksman'],
           say: [['radio', 'Pier 9 dry rooms. Heat. Search it all.']] },
@@ -96,7 +102,7 @@ export const CH7 = {
         { kind: 'walk', sub: 'TALK TO ROOK', to: [47, -108.4], r: 2.4, list: [] },
       ],
       clear: [['rook', 'Showed her the film. The Tidelines register, every page. She believes her own eyes now. It works. One at a time.'],
-        ['null', 'We don\'t have the time.'], ['rook', 'You\'ve got the policy in your pocket. The boy\'s. Weil\'s son.'],
+        ['null', 'We don\'t have the time.'], ['rook', 'Then stop it. Pull the Auditor off the board. Black out her feed. Smash the Abacus.'], ['null', 'The Recount doesn\'t need an Auditor. The seal belongs to the office, not to her. And every chip in the city keeps the Ledger. Break one and nine thousand others still have it.'], ['rook', 'You\'ve got the policy in your pocket. The boy\'s. Weil\'s son.'],
         ['rem', 'Play it on every screen and she stops. Maybe.'], ['null', '...No. Not like that.'], ['rook', 'Then what?'], ['null', 'The Cold Room. Where they keep what nobody\'s looking at.']],
       next: 'THE COLD ROOM',
       onClear: 'witness',

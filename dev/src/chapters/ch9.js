@@ -39,9 +39,10 @@ const world = {
     countBoard(C, H, -23.6, 7, -132, Math.PI / 2, 14, 4.6, () => `${fmt(count())}\nTHE ABACUS`);
     floodMast(C, H, -22, -116, 9, 0xd8f2ff, 2.4); floodMast(C, H, 22, -146, 9, 0xd8f2ff, -0.8);
     // the counting house: the Abacus, its recorder, the rail
-    abacus(C, H, 0, -185, 18, 8);
+    abacus(C, H, 0, -182, 18, 8);
+    for (const [lx, lz] of [[-10, -164], [10, -164], [-10, -176], [10, -176], [0, -170]]) C.addSpot(lx, 6, lz, 0xffc27a, 10, 12, 2);
     deskLamp(C, H, -8, -176); deskLamp(C, H, 8, -176);
-    plaque(C, H, 'THE ABACUS · ALL ACCOUNTS', 0, 9, -187.6, 0, 6, 0.8, '#ffd7a0', '#14100a');
+    plaque(C, H, 'THE ABACUS · ALL ACCOUNTS', 0, 9.2, -187.6, 0, 6, 0.8, '#ffd7a0', '#14100a');
     countBoard(C, H, 15.6, 6, -172, -Math.PI / 2, 10, 4, () => `${fmt(count())}`);
   },
 };
@@ -81,7 +82,7 @@ export const CH9 = {
         { kind: 'boss', sub: 'REGISTRAR C. WEIL', boss: 'weil', at: [0, -134], list: ['camera', 'camera', 'camera', 'counter'], trickle: ['counter', 'marksman', 'warden', 'clerk'], every: 9, cap: 4,
           say: [['weil', 'Everybody is watching. Everybody always is.']] },
       ],
-      clear: [['weil', '...Kit.'], ['null', 'I know. I have his policy. Next of kin: C. Weil.'], ['weil', 'Then you know why.'], ['null', 'I know why.'], ['rem', 'The counting house is through there.']],
+      clear: [['weil', '...Kit.'], ['null', 'I know. I have his policy. Next of kin: C. Weil.'], ['weil', 'Then you know why.'], ['null', 'I know why.'], ['rem', 'She died in fifty-eight, at her desk. Nobody checked. In a city that can\'t lose anyone, nobody checks for death. Everyone watching her kept her on.'], ['rem', 'The counting house is through there.']],
       next: 'THE COUNTING HOUSE',
       onClear: 'weil',
       frags: [[23.4, -149.4, 'A policy in your pocket, folded so many times the creases are white. You never played it.']],
