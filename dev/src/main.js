@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { G, GRP, ALL, NO_HERO, TUNE, clamp, lerp, rand, damp } from './state.js';
-import { initAudio, sfx, setHum, setMasterMuted, setListener, setFreeze, setAmbience, sfxSlots, auditionSlot, sfxPickCode, audioStats, setMusic, musicReset, setTheme, musicSting, setMusicOn, musicOn, musicPreview, musicStats } from './audio.js';
+import { initAudio, sfx, setHum, setMasterMuted, setListener, setFreeze, setAmbience, sfxSlots, auditionSlot, sfxPickCode, audioStats, setMusic, musicReset, setTheme, musicSting, setMusicOn, musicOn, musicPreview, musicStats, setSilence } from './audio.js';
 import { FX } from './fx.js';
 import { Tether } from './fx.js';
 import { buildLevel, buildEnvironment, Wet, makeGate } from './level.js';
@@ -391,6 +391,7 @@ function registerHit(e, o, impact, cp) {
 function damageEnemy(e, dmg, dir, force, src) {
   if (e.dead || !e.alive) return;
   if (e.retreating) return;
+  if (e.type === 'witness') { e.flinch = 0.2; e.look = Math.atan2(-(dir ? dir.x : 0), -(dir ? dir.z : 1)); return; }   // counted citizens: she can startle them, not hurt them
   if (e.type === 'weil' && e.watched) { e.flinch = 0.15; if ((e.renewT = (e.renewT || 0) - 1) < 0) { e.renewT = 3; num(_v2.set(e.body.position.x, 2.6, e.body.position.z), 'RENEWED · LIVE', 'hurt', 1); } return; }
   e.hp -= dmg; e.hpShow = 2.5; e.flinch = 0.22; e.pop = 0.08; e.hitDir = dir ? (e.hitDir || new THREE.Vector3()).set(dir.x, 0, dir.z).normalize() : e.hitDir;
   if (e.type === 'auditor' && G.mission && G.mission.kind === 'auditor1' && e.hp < e.maxHp * 0.5) { e.hp = Math.max(e.hp, e.maxHp * 0.45); startRetreat(e); }
@@ -2163,10 +2164,14 @@ function resetProps() {
   ensureZoneProps(PROG.checkpoint || 0);
 }
 
+function ambience(i) {
+  const Z = ZONES[i] || {}, W = C1 ? {} : CHAPTER.world;
+  setAmbience(i, Z.id === 'cold' || !!Z.indoor, C1 ? {} : { dry: !!W.dry || !!G.rainStopped, water: (Z.kind === 'pier' || Z.kind === 'island') ? 0.2 : Z.kind === 'basin' ? 0.1 : 0 });
+}
 function enterZone(i) {
   G.zone = i; G.zState = 'fight'; G.stepI = -1; G.reinforced = false; G.mission = null;
   if (G.drift) G.drift.zoneChanged(i);
-  setAmbience(i, ZONES[i].id === 'cold' || !!ZONES[i].indoor);
+  ambience(i);
   PROG.checkpoint = i; saveProgress();
   ensureZoneProps(i);
   nav.place = null;
@@ -2201,10 +2206,10 @@ let _sFade = null;
 function searchFade() { if (_sFade) return _sFade; const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); _sFade = new THREE.CanvasTexture(c); return _sFade; }
 function startSearch(S) {
   clearSearch();
-  for (const [x, z, text] of S.spots) {
+  for (const [x, z, text, opt] of S.spots) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 2.2, 18, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.4, 1.0), alphaMap: searchFade(), transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     m.geometry.translate(0, 1.1, 0); m.position.set(x, 0, z); scene.add(m);
-    SEARCH.push({ x, z, text, t: 0, done: false, m });
+    SEARCH.push({ x, z, text, opt: opt || {}, t: 0, done: false, m });
   }
 }
 function clearSearch() { for (const q of SEARCH) scene.remove(q.m); SEARCH.length = 0; }
@@ -2218,7 +2223,11 @@ function updateSearch(dt) {
     const d = Math.hypot(hp.x - q.x, hp.z - q.z);
     if (d < 1.8) { q.t += dt; if ((q.tick = (q.tick || 0) - dt) <= 0) { q.tick = 0.35; num(_v2.set(q.x, 2.1, q.z), `READING ${Math.min(100, Math.round(q.t / 1.4 * 100))}%`, 'psi', 0.7); } }
     else q.t = Math.max(0, q.t - dt * 0.5);
-    if (q.t >= 1.4) { q.done = true; scene.remove(q.m); gainXP(30, _v2.set(q.x, 1.4, q.z)); sfx.levelUp(); DLG.q.unshift({ w: 'reading', t: q.text }); G.glitch = Math.max(G.glitch, 0.15); }
+    if (q.t >= 1.4) { q.done = true; scene.remove(q.m); gainXP(30, _v2.set(q.x, 1.4, q.z)); sfx.levelUp(); DLG.q.unshift({ w: 'reading', t: q.text }); G.glitch = Math.max(G.glitch, 0.15);
+      if (q.opt.write) {   // she writes a record back: it costs her (an eviction, out of turn)
+        voxelPuff(q.x, 0.8, q.z, 40, 2.4, 2.2, 0.1, 0.9); FX.rings.spawn(q.x, 0.06, q.z, 0.3, 3, 0.6, 0x9b7bff, 0.9); num(_v2.set(q.x, 2.2, q.z), q.opt.write, 'psi', 1.6);
+        G.pending.push(() => { G.evictZone = -1; evict(); if (q.opt.say) sayList(q.opt.say); });
+      } }
   }
 }
 // ---- hold: keep them off something while it finishes (Rook's camera, a door, a write)
@@ -2270,6 +2279,84 @@ EXTRA_KINDS.flood = (dt, S, M) => {
   }
   if (Math.hypot(hp.x - S.to[0], hp.z - S.to[1]) < (S.r || 3)) { M.done = true; sayList(S.out); setTimeout(clearFlood, 1200); }
 };
+// ---- sight (the Recount): witnesses on the pavements; every look fills the city's SIGHTING. Full = posts.
+const SIGHT = [];
+function clearSight() { for (const w of SIGHT) { scene.remove(w.cone); if (w.e.alive) removeEnemy(w.e); } SIGHT.length = 0; }
+RESET_HOOKS.push(clearSight);
+EXTRA_KINDS.sight = (dt, S, M) => {
+  const hp = heroCenter();
+  if (!M.init) {
+    M.init = true; M.bar = 0; clearSight();
+    for (const [x, z, ry] of S.witnesses) {
+      const e = spawnEnemy('witness', x, z); attach(e); e.look = ry; e.yaw = ry; e.state = 'move';
+      const cone = new THREE.Mesh(new THREE.CircleGeometry(S.range || 9, 20, -0.62, 1.24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending }));
+      cone.rotation.x = -Math.PI / 2; scene.add(cone); SIGHT.push({ e, cone });
+    }
+  }
+  if (M.done) return;
+  let seen = 0;
+  for (const w of SIGHT) {
+    const e = w.e; if (!e.alive) continue;
+    const p = e.body.position, dx = hp.x - p.x, dz = hp.z - p.z, d = Math.hypot(dx, dz), a = Math.abs(angDiff(Math.atan2(dx, dz), e.yaw));
+    const sees = d < (S.range || 9) && a < 0.62 && e.flinch <= 0;
+    if (sees) seen++;
+    w.cone.position.set(p.x, 0.04, p.z); w.cone.rotation.z = e.yaw - Math.PI / 2; w.cone.rotation.order = 'XYZ';
+    w.cone.material.color.set(sees ? 0xff9a1a : 0xffffff); w.cone.material.opacity = sees ? 0.22 : 0.07;
+  }
+  M.bar = clamp(M.bar + (seen ? dt * (0.35 + 0.15 * seen) : -dt * 0.18), 0, 1);
+  if (M.bar >= 1) { M.bar = 0; banner('SIGHTED', 'A SIGHTING BY ANYONE IS A SIGHTING BY EVERYONE', 1.6); sfx.radio(); G.waveQueue.push(...(S.posts || ['counter', 'counter', 'marksman'])); sayList(S.sighted); G.glitch = Math.max(G.glitch || 0, 0.4); }
+  if (Math.hypot(hp.x - S.to[0], hp.z - S.to[1]) < (S.r || 3)) { M.done = true; for (const w of SIGHT) w.cone.visible = false; }
+};
+EXTRA_TEXT.sight = (S, M, enemies) => M.done ? enemies : `SIGHTING ${Math.round((M.bar || 0) * 100)}% · ${enemies}`;
+
+// ---- escort (the Recount): the eleven follow her while she's close; they freeze when officers are near them
+const PARTY = [];
+function clearParty() { for (const f of PARTY) scene.remove(f.root); PARTY.length = 0; }
+RESET_HOOKS.push(clearParty);
+function spawnFollower(x, z, i) {
+  const fem = i % 2 === 1, c = makeCharacter(fem ? 'civ_f' : 'civ_m', fem ? { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01' } : { idle: 'm_idle_neutral_01', walk: 'm_walk_cool_01' });
+  const tint = NPC_LOOK.uncounted[1]; for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint).multiplyScalar(0.9 + (i % 3) * 0.08));
+  c.obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  const root = new THREE.Group(); root.add(c.obj); root.position.set(x, 0, z); scene.add(root);
+  const f = { c, root, i, w: 0, fade: 1 }; PARTY.push(f); return f;
+}
+EXTRA_KINDS.escort = (dt, S, M) => {
+  const hp = heroCenter();
+  if (!M.init) { M.init = true; clearParty(); S.party.forEach(([x, z], i) => spawnFollower(x, z, i)); M.home = 0; }
+  let home = 0;
+  PARTY.forEach((f, k) => {
+    const r = f.root, p = r.position;
+    if (f.gone) { f.fade -= dt; r.position.y -= dt * 0.8; if (f.fade <= 0) r.visible = false; return; }
+    const threat = G.enemies.some(e => e.alive && !e.dead && e.type !== 'witness' && Math.hypot(e.body.position.x - p.x, e.body.position.z - p.z) < 3.2);
+    const lead = M.done ? new THREE.Vector3(S.to[0], 0, S.to[1] - 3) : hp;
+    const tx = lead.x + Math.sin(k * 2.4) * 1.4, tz = lead.z + 1.6 + (k % 4) * 0.9, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    const near = Math.hypot(hp.x - p.x, hp.z - p.z) < 10 || M.done;
+    const go = !threat && near && d > 0.8, sp = 2.6;
+    if (go) { p.x += dx / d * sp * dt; p.z += dz / d * sp * dt; r.rotation.y = Math.atan2(dx, dz); }
+    f.w += ((go ? 1 : 0) - f.w) * Math.min(1, dt * 6);
+    if (f.c.actions.walk) { f.c.actions.walk.setEffectiveWeight(f.w); f.c.actions.idle.setEffectiveWeight(1 - f.w); }
+    f.c.mixer.update(dt);
+    if (Math.hypot(p.x - S.to[0], p.z - S.to[1]) < (S.r || 5)) home++;
+    if (M.done && Math.hypot(p.x - S.to[0], p.z - (S.to[1] - 3)) < 1.5) f.gone = true;
+  });
+  M.home = home;
+  if (!M.done && home >= PARTY.length) { M.done = true; sayList(S.out); }
+};
+EXTRA_TEXT.escort = (S, M, enemies) => M.done ? enemies : `THE ELEVEN ${M.home || 0}/${S.party.length} · ${enemies}`;
+// ---- wipe (the Abacus): the last Root Access. Every record tagged, one tick; the count runs down to one; the rain stops.
+EXTRA_KINDS.wipe = (dt, S, M) => {
+  if (!M.init) { M.init = true; unlockPower('root', true); G.ult = 100; M.phase = 'wait'; sayList(S.go); }
+  if (M.phase === 'wait') { G.ult = 100; if (G.ultState) M.phase = 'ult'; }
+  else if (M.phase === 'ult') { if (!G.ultState) { M.phase = 'count'; M.t0 = G.rt; G.wipeCount = 4118227; G.waveQueue.length = 0; } }
+  else if (M.phase === 'count') {
+    const k = Math.min(1, (G.rt - M.t0) / 7);
+    G.wipeCount = Math.max(1, Math.round(4118227 * Math.pow(1 - k, 2.4))); G.abacusGlow = 0.6 + k * 4; G.glitch = Math.max(G.glitch || 0, 0.3 * k);
+    if (Math.random() < dt * 8) { const hp = heroCenter(); voxelPuff(hp.x + rand(-14, 14), rand(0.5, 6), hp.z + rand(-14, 6), 6, 1.4, 1.6, 0.08, 0.8); }
+    for (const e of G.enemies) if (e.alive && !e.dead && Math.random() < dt * 2) damageEnemy(e, 9999, null, 0, 'tick');
+    if (k >= 1) { M.phase = 'still'; M.t1 = G.rt; G.rainStopped = true; screenFlash(0.9); setSilence(true); ambience(G.zone); sayList(S.out); G.abacusGlow = 0.3; }
+  } else if (M.phase === 'still') { if (G.rt - M.t1 > 2.5) M.done = true; }
+};
+EXTRA_TEXT.wipe = (S, M) => M.phase === 'wait' ? 'ROOT ACCESS · EVERY RECORD IN REACH' : M.phase === 'ult' ? 'ONE TICK' : M.phase === 'count' ? `COUNT ${String(G.wipeCount).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}` : 'COUNT 1';
 EXTRA_TEXT.flood = (S, M, enemies) => { const hp = heroCenter(); return M.done ? enemies : `THE SEA CLOSES · ${Math.max(0, Math.round(hp.z - S.to[1]))} M TO THE WALL`; };
 function stepDone() {
   const S = STEP(), M = G.mission; if (!S || !M) return false;
@@ -2311,6 +2398,12 @@ function updateWaves(dt) {
     const objectiveOpen = (S.kind === 'relays' && RELAYS.some(r => r.alive)) || (S.kind === 'rescue' && CAGES.some(c => !c.freed)) || (S.kind === 'lockdown' && M.left > 0)
       || (S.kind === 'search' && SEARCH.some(q => !q.done)) || (S.kind === 'hold' && M.p < S.time) || (S.kind === 'boss' && M.boss && !M.boss.dead) || ((S.kind === 'escort' || S.kind === 'sight' || S.kind === 'flood') && !M.done);
     if (S.kind === 'search') updateSearch(dt);
+    if (S.pull && RELAYS.some(r => r.alive)) {   // the Protocol: pylons drag her back down to the tick
+      const dx = S.pull[0] - hp.x, dz = S.pull[1] - hp.z, d = Math.hypot(dx, dz) || 1, k = (S.pullK || 9) * RELAYS.filter(r => r.alive).length / RELAYS.length;
+      if (d > 1.2) { hero.body.velocity.x += dx / d * k * dt; hero.body.velocity.z += dz / d * k * dt; }
+      if (Math.random() < dt * 14) FX.add.emit(hp.x + rand(-0.4, 0.4), rand(0.3, 1.8), hp.z + rand(-0.4, 0.4), dx / d * 3, 0, dz / d * 3, 1.4, 0.6, 0.12, 0.3, 0.1, 0.05);
+      hero.focus = Math.max(0, hero.focus - dt * (S.heat || 2));
+    }
     if (S.kind === 'hold') updateHold(dt, S, M);
     if (EXTRA_KINDS[S.kind]) EXTRA_KINDS[S.kind](dt, S, M);
     if (S.trickle && objectiveOpen) {
@@ -2354,7 +2447,7 @@ function missionText(S, M) {
   const mmss = (t) => { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   if (EXTRA_TEXT[S.kind]) return EXTRA_TEXT[S.kind](S, M, enemies, mmss);
   switch (S.kind) {
-    case 'relays': { const d = RELAYS.filter(r => !r.alive).length; return d < RELAYS.length ? `RELAYS ${d}/${RELAYS.length} · ${enemies}` : enemies; }
+    case 'relays': { const d = RELAYS.filter(r => !r.alive).length; return d < RELAYS.length ? `${S.label || 'RELAYS'} ${d}/${RELAYS.length} · ${enemies}` : enemies; }
     case 'rescue': { const d = CAGES.filter(c => c.freed).length; return d < CAGES.length ? `FREED ${d}/${CAGES.length} · ${enemies}` : enemies; }
     case 'lockdown': return M.left > 0 ? `LAMPLIGHTER IN ${mmss(M.left)} · ${enemies}` : enemies;
     case 'chase': return G.chase ? `${S.who || 'INFORMANT'} ${mmss(G.chase.left)}` : '';

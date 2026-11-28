@@ -18,7 +18,7 @@ export { textTex };
 
 export function bigSign(C, H, text, color, x, y, z, ry, w, h, sub) {
   const r = C.sign(text, color, false, x, y, z, ry, w, h, sub);
-  C.addSpot(x + Math.sin(ry) * 1.2, y - 0.6, z + Math.cos(ry) * 1.2, new THREE.Color(color).getHex(), 10, 9, 2);
+  C.addSpot(x + Math.sin(ry) * 1.2, y - 0.6, z + Math.cos(ry) * 1.2, new THREE.Color(color).getHex(), 6, 9, 2);
   return r;
 }
 

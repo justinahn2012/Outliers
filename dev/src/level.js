@@ -736,7 +736,7 @@ export function buildLevel(scene, world, wet, CH) {
       if (scene.fog && scene.fog.isFogExp2) { scene.fog.color.copy(ZC.fc); scene.fog.density = ZC.fd; }
       if (G.renderer) G.renderer.toneMappingExposure = ZC.ex;
       wet.uniforms.uWet.value = ZC.wt;
-      if (W) { const inside = W.dry || (ZONES[lastZ] && ZONES[lastZ].indoor); rain.visible = !inside; splashes.visible = !inside; }
+      if (W) { const inside = W.dry || G.rainStopped || (ZONES[lastZ] && ZONES[lastZ].indoor); rain.visible = !inside; splashes.visible = !inside; }
       // mist: re-centred on the view as it drifts with the wind; tinted toward the strongest nearby light every 0.5 s
       mistTintT -= dt; if (mistTintT <= 0) { mistTintT = 0.5; let best = null, bi = 0; for (const l of POOL) if (l.intensity > bi) { bi = l.intensity; best = l; } _mt.copy(best ? best.color : _mt.set(1, 1, 1)); }
       mistTint.lerp(_mt, Math.min(1, dt * 2)); mistMat.color.copy(ZC.fc).multiplyScalar(6.0).lerp(mistTint.clone().multiplyScalar(0.16), 0.35); mistMat.opacity = ZC.ma;

@@ -9,9 +9,13 @@ import { CH2 } from './ch2.js';
 import { CH3 } from './ch3.js';
 import { CH4 } from './ch4.js';
 import { CH5 } from './ch5.js';
+import { CH6 } from './ch6.js';
+import { CH7 } from './ch7.js';
+import { CH8 } from './ch8.js';
+import { CH9 } from './ch9.js';
 import { PARLOR } from './parlor.js';
 
-export const NIGHTS = { 0: PARLOR, 1: CH1, 2: CH2, 3: CH3, 4: CH4, 5: CH5 };
+export const NIGHTS = { 0: PARLOR, 1: CH1, 2: CH2, 3: CH3, 4: CH4, 5: CH5, 6: CH6, 7: CH7, 8: CH8, 9: CH9 };
 export const NIGHT_LIST = [
   { n: 1, act: 1, title: 'HARROW ST & PIER 9', at: [0.44, 0.6], line: 'The count sweep. The door you fixed. The way to Moth\'s.' },
   { n: 2, act: 1, title: 'THE DEPOSITORY', at: [0.2, 0.47], line: 'The city\'s last paper, the night they pulped it.' },

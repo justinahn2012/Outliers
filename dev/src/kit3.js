@@ -130,16 +130,16 @@ export function tableSet(C, H, x, z) {
 // rows of cold amber cells: the Denominator (where records go when nothing holds them). One instanced draw.
 export function cells(C, H, x0, x1, z0, z1, rowStep = 3.2, keep = []) {
   const n0 = [];
-  for (let z = z0 + 1; z < z1 - 1; z += rowStep) for (let x = x0 + 0.6; x < x1 - 0.6; x += 0.9) for (let y = 0; y < 4; y++) { if (keep.some(([qx, qz, qr]) => Math.hypot(qx - x, qz - z) < qr)) continue; n0.push([x, 0.45 + y * 0.9, z]); }
+  for (let z = z0 + 1; z < z1 - 1; z += rowStep) for (let x = x0 + 0.6; x < x1 - 0.6; x += 0.9) for (let y = 0; y < 2; y++) { if (keep.some(([qx, qz, qr]) => Math.hypot(qx - x, qz - z) < qr)) continue; n0.push([x, 0.45 + y * 0.9, z]); }
   const geo = new THREE.BoxGeometry(0.78, 0.78, 0.9);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 0.35, metalness: 0.6, emissive: new THREE.Color(1, 0.55, 0.12), emissiveIntensity: 0.12 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0x4a3018, roughness: 0.3, metalness: 0.5, emissive: new THREE.Color(1, 0.55, 0.12), emissiveIntensity: 0.2 });
   const im = new THREE.InstancedMesh(geo, mat, n0.length), M = new THREE.Matrix4(), col = new THREE.Color();
-  n0.forEach((p, i) => { im.setMatrixAt(i, M.makeTranslation(p[0], p[1], p[2])); const k = Math.random(); im.setColorAt(i, col.setRGB(0.6 + k * 0.6, 0.55 + k * 0.45, 0.5 + k * 0.35)); });
+  n0.forEach((p, i) => { im.setMatrixAt(i, M.makeTranslation(p[0], p[1], p[2])); const k = Math.random(); im.setColorAt(i, col.setRGB(0.25 + k * 0.75, 0.22 + k * 0.6, 0.2 + k * 0.4)); });
   im.castShadow = im.receiveShadow = true; C.scene.add(im);
   const frost = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ color: 0xcfe4f2, roughness: 0.6, transparent: true, opacity: 0.18, depthWrite: false })); frost.rotation.x = -Math.PI / 2; frost.position.set((x0 + x1) / 2, 0.02, (z0 + z1) / 2); C.scene.add(frost); C.L.noBatch.push(frost);
-  for (let z = z0 + 1; z < z1 - 1; z += rowStep) { const runs = []; let a = null; for (let x = x0 + 0.6; x < x1 - 0.6; x += 0.9) { const k = keep.some(([qx, qz, qr]) => Math.hypot(qx - x, qz - z) < qr); if (!k) a = a ?? x; else if (a != null) { runs.push([a, x - 0.9]); a = null; } } if (a != null) runs.push([a, x1 - 1.5]); for (const [p, q] of runs) H.stat((p + q) / 2, 1.8, z, (q - p) / 2 + 0.45, 1.8, 0.48); }
+  for (let z = z0 + 1; z < z1 - 1; z += rowStep) { const runs = []; let a = null; for (let x = x0 + 0.6; x < x1 - 0.6; x += 0.9) { const k = keep.some(([qx, qz, qr]) => Math.hypot(qx - x, qz - z) < qr); if (!k) a = a ?? x; else if (a != null) { runs.push([a, x - 0.9]); a = null; } } if (a != null) runs.push([a, x1 - 1.5]); for (const [p, q] of runs) H.stat((p + q) / 2, 0.9, z, (q - p) / 2 + 0.45, 0.9, 0.48); }
   // a slow pulse runs along the rows: the cells are still counted, nobody holds them
-  tick(C, () => { mat.emissiveIntensity = 0.1 + 0.05 * Math.sin(performance.now() / 700); });
+  tick(C, () => { mat.emissiveIntensity = 0.18 + 0.07 * Math.sin(performance.now() / 700); });
   return im;
 }
 

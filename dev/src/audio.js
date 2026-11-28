@@ -170,11 +170,11 @@ function startLoop(n) {
   if (n !== 'hum') g.gain.setTargetAtTime(AMB[n] || 0, ctx.currentTime, 1.2);
 }
 // zone ambience: indoors (Cold Storage) muffles the rain, docks and ferry add harbour water
-export function setAmbience(zone, indoor) {
+export function setAmbience(zone, indoor, o = {}) {
   if (!ctx) return;
   const t = ctx.currentTime;
-  AMB.rain = indoor ? 0.12 : 0.30; AMB.city = indoor ? 0.05 : 0.16;
-  AMB.water = zone >= 8 ? 0.22 : zone === 7 || zone === 3 ? 0.08 : 0;
+  AMB.rain = o.dry ? 0 : indoor ? 0.12 : 0.30; AMB.city = o.dry ? 0.015 : indoor ? 0.05 : 0.16;
+  AMB.water = o.water ?? (zone >= 8 ? 0.22 : zone === 7 || zone === 3 ? 0.08 : 0);
   for (const n of ['rain', 'city', 'water']) if (LOOPS[n]) LOOPS[n].g.gain.setTargetAtTime(AMB[n], t, 1.5);
   ambLP.frequency.setTargetAtTime(indoor ? 900 : 18000, t, 0.6);
 }
@@ -382,7 +382,7 @@ function applyLevel() {
   if (!MS.bed) return;
   const now = ctx.currentTime, lv = LEVELS[preview != null ? preview : Math.max(0, mLevel)];
   for (const n of LAYER) {
-    const target = themeOn && preview == null ? 0 : lv[n];
+    const target = (themeOn && preview == null) || (silent && preview == null) ? 0 : lv[n];
     if (Math.abs(target - MT[n]) < 0.01) continue;
     // layers come in fast and leave slowly, so a fight doesn't drop out the instant the last officer goes
     MS[n].g.gain.cancelScheduledValues(now); MS[n].g.gain.setValueAtTime(MS[n].g.gain.value, now);
@@ -392,6 +392,9 @@ function applyLevel() {
 }
 // level: 0 calm street, 1 alert, 2 fight, 3 boss (main.js decides, four times a second)
 export function setMusic(level) { if (level === mLevel) return; mLevel = level; if (ctx) applyLevel(); }
+let silent = false;
+// the present has no score: every stem goes to zero and stays there
+export function setSilence(on) { silent = on; if (ctx) applyLevel(); }
 export function musicReset() { mLevel = -1; if (themeOn) setTheme(false); }
 function startTheme() {
   const m = MBUF.theme; if (!m || MS.theme) return;
