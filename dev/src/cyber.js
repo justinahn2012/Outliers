@@ -337,7 +337,7 @@ export function makeCyber(scene, level, wet, world, CH) {
       // a roof just south of a lane is what fills the bottom of the phone frame there: always give it a row of panels on its lane side
       const lane = allRects.find(r => Math.abs(r.z1 - rf.z0) < 1.5 && Math.min(r.x1, rf.x1) - Math.max(r.x0, rf.x0) > 4);
       const INDOOR = (zi) => !C1 && ZONES[zi] && (ZONES[zi].kind === 'hall' || ZONES[zi].kind === 'room' || ZONES[zi].indoor);
-      if (lane && INDOOR(lane.zi)) continue;   // never stand a billboard between the camera and a room
+      if (lane && (INDOOR(lane.zi) || (!C1 && lane.z1 - lane.z0 < 14))) continue;   // never stand a billboard between the camera and a room or a short connector
       if (lane && d > 4) {
         const x0 = Math.max(lane.x0, rf.x0) + 1, x1 = Math.min(lane.x1, rf.x1) - 1, n = Math.max(1, Math.round((x1 - x0) / 11));
         for (let k = 0; k < n; k++) { const bw = R() < 0.5 ? 4.2 : 3.0; panel(rf, x0 + (k + 0.5) / n * (x1 - x0) + (R() - 0.5) * 2, rf.z0 + 2.2 + R() * 0.8, bw, bw * 0.58); }

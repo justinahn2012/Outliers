@@ -75,18 +75,29 @@ export function cabinets(C, H, x0, x1, z, ry = 0) {
   H.stat((x0 + x1) / 2, 0.75, z, (x1 - x0) / 2, 0.75, 0.36);
 }
 
-// the agreed sea stood up in two walls either side of the path she wrote down through it
-export function seaWalls(C, H, x0, x1, z0, z1, h = 9) {
-  const mat = new THREE.ShaderMaterial({
+// the agreed sea stood up as a wall: a shader sheet with a live grid in it (the sea is a record too) and a bright lip
+let _seaMat = null;
+export function seaMat() {
+  if (_seaMat) return _seaMat;
+  _seaMat = new THREE.ShaderMaterial({
     uniforms: { uT: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vU; varying vec3 vW; uniform float uT; void main(){ vU = uv; vec3 p = position; p.z += sin(p.y * 0.6 + uT * 1.3 + p.x * 0.15) * 0.35 * uv.y; vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform float uT; varying vec2 vU; varying vec3 vW; float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } void main(){ float y = vU.y; vec3 deep = vec3(0.01, 0.035, 0.05), top = vec3(0.05, 0.16, 0.2); vec3 c = mix(deep, top, pow(y, 1.6)); float grid = step(0.94, fract(vW.y * 1.25 + uT * 0.05)) * 0.35 + step(0.97, fract(vW.x * 0.5 + vW.z * 0.5)) * 0.15; c += vec3(0.2, 0.55, 0.7) * grid * (0.4 + 0.6 * y); float lip = smoothstep(0.93, 1.0, y); c += vec3(0.5, 0.8, 0.9) * lip * (0.6 + 0.4 * hs(floor(vW.xz * 4.0) + floor(uT * 8.0))); gl_FragColor = vec4(c, 0.9); }',
+    fragmentShader: 'uniform float uT; varying vec2 vU; varying vec3 vW; float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } void main(){ float y = vU.y; vec3 deep = vec3(0.02, 0.1, 0.13), top = vec3(0.09, 0.34, 0.4); float sway = 0.5 + 0.5 * sin(vW.x * 0.7 + vW.z * 0.7 + vW.y * 0.9 - uT * 1.7); vec3 c = mix(deep, top, pow(y, 1.3)) * (0.8 + 0.35 * sway); float grid = step(0.94, fract(vW.y * 1.25 + uT * 0.05)) * 0.5 + step(0.97, fract(vW.x * 0.5 + vW.z * 0.5)) * 0.25; c += vec3(0.25, 0.65, 0.8) * grid * (0.4 + 0.6 * y); float lip = smoothstep(0.93, 1.0, y); c += vec3(0.5, 0.8, 0.9) * lip * (0.6 + 0.4 * hs(floor(vW.xz * 4.0) + floor(uT * 8.0))); gl_FragColor = vec4(c, 0.92); }',
   });
-  const L = z1 - z0;
-  for (const x of [x0, x1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(L, h, 40, 12), mat); m.rotation.y = Math.PI / 2; m.position.set(x, h / 2 - 0.4, (z0 + z1) / 2); C.scene.add(m); C.L.noBatch.push(m); }
-  tick(C, () => { mat.uniforms.uT.value = performance.now() / 1000; });
-  return mat;
+  const t0 = performance.now(); const loop = () => { _seaMat.uniforms.uT.value = (performance.now() - t0) / 1000; requestAnimationFrame(loop); }; loop();
+  return _seaMat;
 }
+// a standing sheet of sea from a to b (h tall); returns the mesh
+export function waterSheet(scene, ax, az, bx, bz, h = 9) {
+  const L = Math.hypot(bx - ax, bz - az), m = new THREE.Mesh(new THREE.PlaneGeometry(L, h, Math.max(4, Math.round(L / 1.5)), 12), seaMat());
+  m.rotation.y = Math.atan2(bz - az, -(bx - ax)) + Math.PI; m.position.set((ax + bx) / 2, h / 2 - 0.4, (az + bz) / 2); m.renderOrder = 3; scene.add(m); return m;
+}
+export function seaWalls(C, H, x0, x1, z0, z1, h = 9) {
+  const out = [];
+  for (const x of [x0, x1]) { const m = waterSheet(C.scene, x, z0, x, z1, h); C.L.noBatch.push(m); out.push(m); }
+  return out;
+}
+export function seaPlane(C, H, ax, az, bx, bz, h = 9) { const m = waterSheet(C.scene, ax, az, bx, bz, h); C.L.noBatch.push(m); return m; }
 
 // a Tidelines house front: brick and timber, a door, a lit window, the table still set (analog: nothing renders it)
 export function tideHouse(C, H, x, z, ry, num, lit = true) {
@@ -232,4 +243,14 @@ export function desks(C, H, x0, x1, z0, z1, sx = 3.2, sz = 3.0, keep = []) {
   const M = new THREE.Matrix4();
   pts.forEach(([x, z], i) => { top.setMatrixAt(i, M.makeTranslation(x, 0.76, z)); base.setMatrixAt(i, M.makeTranslation(x, 0.36, z)); chair.setMatrixAt(i, M.makeTranslation(x + 0.2, 0.45, z + 0.7)); paper.setMatrixAt(i, M.makeTranslation(x - 0.3, 0.81, z)); H.stat(x, 0.4, z, 0.75, 0.4, 0.42); });
   for (const im of [top, base, chair, paper]) { im.castShadow = im.receiveShadow = true; C.scene.add(im); }
+}
+
+// an old gas lamp (Tidelines, analog): iron post, a glass lantern, a warm pool
+export function gasLamp(C, H, x, z) {
+  const iron = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6, metalness: 0.7 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 3.2, 8), iron); post.position.set(x, 1.6, z); post.castShadow = true; C.scene.add(post);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.34), H.glowMat(2.6, 1.9, 1.0)); glass.position.set(x, 3.4, z); C.scene.add(glass);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.22, 4), iron); cap.position.set(x, 3.75, z); cap.rotation.y = Math.PI / 4; C.scene.add(cap);
+  H.statCyl(x, 1.6, z, 0.12, 3.2);
+  C.addSpot(x, 3.2, z, 0xffb070, 24, 14, 1.5);
 }

@@ -523,7 +523,7 @@ export function updateEnemyVisual(e, dt) {
   else e.model.scale.setScalar(e.pop > 0 ? 1.07 : 1);
   if (e.dead) {
     const d = Math.min(1, 1 - e.fade);
-    if (d !== e._dis) { e._dis = d; for (const m of e.char.mats) if (m.userData.rim) m.userData.rim.uDis.value = d; }
+    if (d !== e._dis && e.char) { e._dis = d; for (const m of e.char.mats) if (m.userData.rim) m.userData.rim.uDis.value = d; }
     for (const k in e.gear) if (e.gear[k].visible !== undefined && e.gear[k].isObject3D) e.gear[k].visible = d < 0.45;
     if (e.shield) e.shield.visible = d < 0.45;
   }

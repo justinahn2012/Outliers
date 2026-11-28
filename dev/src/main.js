@@ -28,6 +28,7 @@ import { loadAssets, A, makeCharacter, addRim } from './assets.js';
 import { Powers, Shock, Front, sharedHaloTexture as sharedHalo } from './powers.js';
 import { ZONES, GATES, zoneAt, rectOf } from './level.js';
 import { CHAPTER, NIGHT, goNight, NIGHT_LIST, nightOpen } from './chapters/index.js';
+import { waterSheet } from './kit3.js';
 const C1 = CHAPTER.num === 1;
 PROG.night = NIGHT;
 import { P as PROG, SKILLS, MAX_RANK, xpToNext, load as loadProgress, save as saveProgress, addXP, buy as buySkill, rank, stat, resetAll } from './progress.js';
@@ -460,7 +461,7 @@ function kill(e, dir, force) {
     num(_v2.set(p.x, p.y + 2.5, p.z), 'AUDIT FAILED', 'psi', 1.6);
   }
   if (e.def.drone) {
-    const big = e.type === 'lamplighter';
+    const big = e.def.drone === 'lamp';
     FX.explosion(_v2.set(p.x, p.y, p.z), big ? 4 : 1.2); sfx.explosion(p); addTrauma(big ? 0.9 : 0.2);
     for (let k = 0; k < (big ? 90 : 14); k++) Powers.voxels.emit(p.x, p.y, p.z, rand(-6, 6), rand(0, 6), rand(-6, 6), rand(0.08, 0.2), rand(0.6, 1.2), 2.4, 1.2, 0.3, 9);
     if (big) { num(_v2.set(p.x, p.y + 1, p.z), 'LIGHTS OUT', 'psi', 1.6); hitStop(0.12); screenFlash(0.3); G.glitch = 1; }
@@ -1320,7 +1321,7 @@ function updateEnemy(e, dt) {
             if (B.lT && B.rT) { B.lT.getWorldPosition(T); B.rT.getWorldPosition(_v3); T.add(_v3).multiplyScalar(0.5); } else T.copy(b.position);
             const D = T.sub(A); if (D.lengthSq() < 1e-4) D.set(0, -1, 0); D.normalize();
             e.disA = A; e.disD = D;
-            for (const m of e.char.mats) if (m.userData.rim) { const u = m.userData.rim; u.uDisO.value.copy(b.position); u.uDisA.value.copy(A); u.uDisD.value.copy(D); u.uDisL.value = 1.9; }
+            if (e.char) for (const m of e.char.mats) if (m.userData.rim) { const u = m.userData.rim; u.uDisO.value.copy(b.position); u.uDisA.value.copy(A); u.uDisD.value.copy(D); u.uDisL.value = 1.9; }
           }
           e.fade -= dt * 1.0;
           const dd = Math.min(1, 1 - e.fade);
@@ -1442,6 +1443,7 @@ function aiBrain(e, dt, dist, nx, nz, hp) {
     if (e.state === 'stunned') { if (e.stun <= 0) e.state = 'move'; return [0, 0]; }
     return [0, 0];
   }
+  if (e.type === 'corrector') correctorExtra(e, dt, hp);
   if (T === 'lamplighter') return lampBrain(e, dt, dist, nx, nz, hp);
   if (T === 'counter') {
     if (e.state === 'move') {
@@ -1587,6 +1589,13 @@ function archivistBrain(e, dt, dist, nx, nz, hp) {
   }
   return [0, 0];
 }
+// the Corrector: a repair drone. It heals her edits three times as fast near it and posts walls across her path
+function correctorExtra(e, dt, hp) {
+  const p = e.body.position;
+  for (const E of EDITS) if (Math.hypot(E.p.x - p.x, E.p.z - p.z) < 20) E.t += dt * 2;
+  e.cordT = (e.cordT ?? 6) - dt;
+  if (e.cordT <= 0) { e.cordT = e.hp < e.maxHp * 0.5 ? 6 : 9; const dx = hp.x - p.x, dz = hp.z - p.z, d = Math.hypot(dx, dz) || 1; writeCordon(hp, dx / d, dz / d, 'CORRECTOR'); if (!e.saidWall) { e.saidWall = true; sayList([['rem', 'It posts walls. They come down on their own. Keep moving.']]); } }
+}
 // Deputy Anand: keeps her distance, fires count-bolts, and writes cordons live across her path
 function deputyBrain(e, dt, dist, nx, nz, hp) {
   const b = e.body, sp = e.def.speed;
@@ -1601,12 +1610,12 @@ function deputyBrain(e, dt, dist, nx, nz, hp) {
   return [(nx * want - nz * side) * sp, (nz * want + nx * side) * sp];
 }
 const LIVE_CORDONS = [];
-function writeCordon(hp, nx, nz) {
+function writeCordon(hp, nx, nz, who = 'DEPUTY') {
   // a short cordon written live a few metres from her, across the way she's moving (or across the line to the Deputy)
   const v = hero.body.velocity, sp = Math.hypot(v.x, v.z), ax = sp > 1 ? v.x / sp : -nx, az = sp > 1 ? v.z / sp : -nz;
   const cx = hp.x + ax * 3.2, cz = hp.z + az * 3.2, alongZ = Math.abs(ax) > Math.abs(az), w = 6;
   const g = alongZ ? makeGate(scene, world, G.groundMat, cz - w / 2, cz + w / 2, cx, true) : makeGate(scene, world, G.groundMat, cx - w / 2, cx + w / 2, cz, false);
-  g.renewed('CORDON WRITTEN LIVE · DEPUTY'); g.life = 6; LIVE_CORDONS.push(g); sfx.stamp(g.pos); FX.rings.spawn(cx, 0.1, cz, 0.4, 3, 0.5, 0xff9a1a, 0.9);
+  g.renewed('CORDON WRITTEN LIVE · ' + who); g.life = 6; LIVE_CORDONS.push(g); sfx.stamp(g.pos); FX.rings.spawn(cx, 0.1, cz, 0.4, 3, 0.5, 0xff9a1a, 0.9);
 }
 function updateLiveCordons(dt) {
   for (let i = LIVE_CORDONS.length - 1; i >= 0; i--) { const g = LIVE_CORDONS[i]; g.update(dt); g.life -= dt; if (g.life <= 0 && !g.open) g.openNow(); if (g.life < -2) { g.snapOpen(); LIVE_CORDONS.splice(i, 1); } }
@@ -1797,7 +1806,7 @@ function surgeRelease(S) {
       Powers.halos.spawn(_v2.set(ep.x, ep.y + 0.3, ep.z), 0.4, 2.2, 0.3, new THREE.Color(1.4, 1.0, 2.6), 0.7);
       setEnemyGlow(e, 0.9); glitchEnemy(e, 0.5);
       if (e.shieldUp) dropShield(e, dir.clone().multiplyScalar(6));
-      if (e.type === 'lamplighter') { damageEnemy(e, Math.round(30 * stat.surgeDmg()), dir, 0, 'surge'); return; }
+      if (e.def.drone === 'lamp') { damageEnemy(e, Math.round(30 * stat.surgeDmg()), dir, 0, 'surge'); return; }
       if (e.type === 'auditor') { damageEnemy(e, Math.round(22 * stat.surgeDmg()), dir, 0, 'surge'); e.body.velocity.x += dir.x * 4; e.body.velocity.z += dir.z * 4; e.body.velocity.y += 3; return; }
       damageEnemy(e, Math.round((14 + 14 * f) * stat.surgeDmg()), dir, 0, 'surge');
       if (e.dead || e.state !== 'ragdoll') { setRagdoll(e, true); e.state = 'ragdoll'; e.downT = 0; cancelAttack(e); }
@@ -1853,7 +1862,7 @@ function startUlt() {
 }
 function tagObj(U, o, n) {
   const p = o.body.position, isE = o.kind === 'enemy', s = isE ? o.def.scale : 1;
-  const heavyAud = isE && (o.type === 'auditor' || o.type === 'lamplighter');
+  const heavyAud = isE && (o.type === 'auditor' || o.def.drone === 'lamp');
   if (isE && o.shieldUp) dropShield(o, null);
   Powers.reticles.spawn(p, isE ? -0.05 * s : 0, isE ? 1.7 * s : Math.max(0.7, o.radius * 1.7), heavyAud ? new THREE.Color(2.6, 0.9, 1.6) : new THREE.Color(1.3, 0.85, 2.8));
   if (isE) { setEnemyGlow(o, 0.8); glitchEnemy(o, 0.25); if (!heavyAud) num(_v2.set(p.x, p.y + 1.3 * s, p.z), 'TAGGED', 'psi', 0.6); }
@@ -2184,15 +2193,17 @@ function startNextStep() {
   if (S.kind === 'search') startSearch(S);
   if (S.kind === 'hold') { G.mission.p = 0; G.mission.time = S.time; holdMark(S); }
   if (S.kind === 'boss') { const [bx, bz] = S.at; const e = spawnEnemy(S.boss, bx, bz); attach(e); spawnColumn(bx, bz); sfx.spawn({ x: bx, z: bz }); G.mission.boss = e; G.bossE = e; }
-  if (S.kind === 'walk') setObjective(S.sub, new THREE.Vector3(S.to[0], 0, S.to[1]), S.label || S.sub);
+  if (S.kind === 'walk' || S.kind === 'flood') setObjective(S.sub, new THREE.Vector3(S.to[0], 0, S.to[1]), S.label || S.sub);
 }
 // ---- search: she reads analog things (she can't lift paper): stand at one and it reads itself to her
 const SEARCH = [];
+let _sFade = null;
+function searchFade() { if (_sFade) return _sFade; const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); _sFade = new THREE.CanvasTexture(c); return _sFade; }
 function startSearch(S) {
   clearSearch();
   for (const [x, z, text] of S.spots) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 3.2, 18, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.4, 1.0), transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    m.geometry.translate(0, 1.6, 0); m.position.set(x, 0, z); scene.add(m);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 2.2, 18, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.4, 1.0), alphaMap: searchFade(), transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.geometry.translate(0, 1.1, 0); m.position.set(x, 0, z); scene.add(m);
     SEARCH.push({ x, z, text, t: 0, done: false, m });
   }
 }
@@ -2241,6 +2252,25 @@ function zoneCleared() {
 function aliveCount() { return G.enemies.filter(e => !e.dead && !e.failed && e.type !== 'informant' && e.type !== 'witness').length; }
 // mission kinds added by later nights register here (flood, escort, sight, wipe ...)
 const EXTRA_KINDS = {}, EXTRA_TEXT = {}, RESET_HOOKS = [];
+// ---- flood: every holder writes the sea back. A wall of sea comes up behind her (from S.from, toward S.to); outrun it.
+let floodMesh = null;
+function clearFlood() { if (floodMesh) { scene.remove(floodMesh); floodMesh = null; } }
+RESET_HOOKS.push(clearFlood);
+EXTRA_KINDS.flood = (dt, S, M) => {
+  const hp = heroCenter();
+  if (!M.init) { M.init = true; clearFlood(); M.line = S.from; M.wait = S.wait ?? 3; floodMesh = waterSheet(scene, S.x0, S.from, S.x1, S.from, 11); M.hurtT = 0; sayList(S.go); }
+  if (M.done) return;
+  if (M.wait > 0) M.wait -= dt;
+  else { const lag = Math.abs(hp.z - M.line); M.line -= S.speed * (lag > 26 ? 1.6 : 1) * dt; }
+  floodMesh.position.z = M.line;
+  if (Math.random() < dt * 8) FX.smoke.emit(rand(S.x0, S.x1), rand(0.2, 2), M.line - 0.3, rand(-0.4, 0.4), rand(0.5, 2), rand(-1.5, -0.3), 0.3, 0.5, 0.55, rand(1, 2), 0.25, 1.2, -0.1, 0.5, 0.4);
+  if (hp.z > M.line - 0.6) {
+    M.hurtT -= dt; hero.body.velocity.z -= 30 * dt;
+    if (M.hurtT <= 0) { M.hurtT = 0.35; hurtHero(S.dmg || 9, new THREE.Vector3(hp.x, 0, hp.z + 2), 4); G.glitch = Math.max(G.glitch || 0, 0.4); }
+  }
+  if (Math.hypot(hp.x - S.to[0], hp.z - S.to[1]) < (S.r || 3)) { M.done = true; sayList(S.out); setTimeout(clearFlood, 1200); }
+};
+EXTRA_TEXT.flood = (S, M, enemies) => { const hp = heroCenter(); return M.done ? enemies : `THE SEA CLOSES · ${Math.max(0, Math.round(hp.z - S.to[1]))} M TO THE WALL`; };
 function stepDone() {
   const S = STEP(), M = G.mission; if (!S || !M) return false;
   const clear = !G.waveQueue.length && aliveCount() === 0;
@@ -2597,15 +2627,16 @@ function updateCivs(dt) {
 
 // ---- the informant chase (Container Yard) ----
 function startChase(S) {
-  const path = [[48, -95], [57, -103], [57, -111], [50, -114], [50, -121], [62, -121.5], [64, -131], [78, -133.5]];
-  const e = spawnEnemy('informant', 44, -94.5); attach(e); e.state = 'move'; e.fade = 1; e.model.scale.setScalar(1);
+  const path = S.path || [[48, -95], [57, -103], [57, -111], [50, -114], [50, -121], [62, -121.5], [64, -131], [78, -133.5]];
+  const [fx, fz] = S.from || [44, -94.5];
+  const e = spawnEnemy('informant', fx, fz); if (S.who) e.label = S.who; attach(e); e.state = 'move'; e.fade = 1; e.model.scale.setScalar(1);
   G.chase = { e, path, wi: 0, left: S.time, done: false };
   setObjective(null);
 }
 function chaseCaught() {
   const C = G.chase; if (!C || C.done) return;
   C.done = true; G.mission.done = true; G.mission.caught = true;
-  num(_v2.set(C.e.body.position.x, 2.4, C.e.body.position.z), 'ADDRESS KEPT', 'psi', 1.3); gainXP(120, C.e.body.position);
+  num(_v2.set(C.e.body.position.x, 2.4, C.e.body.position.z), (STEP() && STEP().caught) || 'ADDRESS KEPT', 'psi', 1.3); gainXP(120, C.e.body.position);
   sayList(CHAPTER.chaseCaught); G.chase = null;
 }
 function chaseEscaped() {
