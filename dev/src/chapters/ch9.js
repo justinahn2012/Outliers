@@ -18,7 +18,7 @@ const world = {
       props: [['barrier', -12, -70, 0.2], ['barrier', 12, -72, -0.2], ['barrier', -6, -94, 1.4], ['crate', -22, -98, 0.1], ['crate', 23, -66, 0.4], ['barrel', 24, -98, 0], ['drum', -24, -66, 0], ['box', -17, -84, 0], ['box', 18, -84, 0], ['car', -19, -76, 0.3], ['car', 19, -92, 2.9]] },
     { id: 'floor', name: 'THE TRADING FLOOR', kind: 'hall', indoor: true, census: true, rects: [[-5, 5, -112, -104, { name: 'EXCHANGE DOORS' }], [-24, 24, -150, -112]], start: [0, -107], wallH: 10, colStep: 12, wall: 'granite_tile', wallTint: '#b8b0a2', keepClear: [[0, -132, 9]],
       props: [['crate', -22, -148, 0.2], ['crate', 22, -114, 0.4], ['barrel', 22, -148, 0], ['barrel', 21.4, -147.4, 1], ['box', -22, -114, 0], ['drum', 0, -148, 0], ['box', -12, -140, 0], ['box', 12, -124, 0]] },
-    { id: 'abacus', name: 'THE ABACUS', kind: 'hall', indoor: true, warm: true, rects: [[-5, 5, -158, -150, { name: 'THE COUNTING HOUSE' }], [-16, 16, -188, -158]], start: [0, -153], wallH: 10, columns: false, wall: 'granite_tile', wallTint: '#a89a84', props: [] },
+    { id: 'abacus', name: 'THE ABACUS', kind: 'hall', indoor: true, warm: true, rects: [[-5, 5, -158, -150, { name: 'THE COUNTING HOUSE' }], [-16, 16, -188, -158, { pitch: 40, zoom: 1.22, ahead: 3 }]], start: [0, -153], wallH: 10, columns: false, wall: 'granite_tile', wallTint: '#a89a84', props: [] },
   ],
   gates: [
     { x0: -9, x1: 9, at: -60 },

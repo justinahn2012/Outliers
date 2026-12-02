@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { textTex, behindFade } from './kit2.js';
 import { G } from './state.js';
 import { A } from './assets.js';
+import { placeModel } from './meshyprops.js';
 
 const darkMetal = () => new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.55, metalness: 0.7 });
 const tick = (C, fn) => { const prev = C.L.updateExtra; C.L.updateExtra = (dt, center) => { if (prev) prev(dt, center); fn(dt, center); }; };
@@ -56,6 +57,7 @@ export function gantry(C, H, a0, a1, c, y = 6, alongZ = false) {
 
 // the 2052 tally-office printer: a grey box nobody updated, a sheet in the tray
 export function printer(C, H, x, z, ry = 0) {
+  if (placeModel(C, 'printer', x, 0, z, { w: 1.7 }, ry)) { H.stat(x, 0.5, z, 0.85, 0.5, 0.55, ry); C.addSpot(x, 2.2, z + 0.4, 0xe8f0ff, 7, 6, 2); return; }
   const g = new THREE.Group();
   const desk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x4a4a46, roughness: 0.6, metalness: 0.3 })); desk.position.y = 0.45; g.add(desk);
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.42, 0.6), new THREE.MeshStandardMaterial({ color: 0xb8b4aa, roughness: 0.55 })); box.position.set(-0.2, 1.11, 0); g.add(box);
@@ -224,6 +226,19 @@ function abacusBoxes(C, H, x, z, w, h) {
 
 // the old light: a pre-2049 stone lighthouse (analog), lantern turning
 export function lighthouse(C, H, x, z, h = 16) {
+  const M = placeModel(C, 'lighthouse', x, 0, z, { h: h + 2.5 });
+  if (M) {
+    // model units (1.9 tall): lantern room centred at 1.56, radius 0.17; the live lantern glows through it, the beam turns
+    const k = M.userData.size.y / 1.9, ly = 1.56 * k, lr = 0.18 * k;
+    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(lr, lr, 0.13 * k, 16, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.0, 1.2), toneMapped: false, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    lantern.position.set(x, ly, z); C.scene.add(lantern); C.L.noBatch.push(lantern);
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(2.2, 26, 16, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.8, 0.55), transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.geometry.translate(0, -13, 0); beam.geometry.rotateZ(Math.PI / 2); const pivot = new THREE.Group(); pivot.position.set(x, ly, z); pivot.add(beam); C.scene.add(pivot); C.L.noBatch.push(beam);
+    H.statCyl(x, h / 2, z, 0.27 * k, h);
+    tick(C, (dt) => { pivot.rotation.y += dt * 0.5; });
+    C.addSpot(x, ly - 3, z + 3, 0xffd8a0, 10, 14, 2);
+    return;
+  }
   const stone = new THREE.MeshStandardMaterial({ color: 0xb4aea2, roughness: 0.9 });
   const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.6, h, 24), stone); tower.position.set(x, h / 2, z); tower.castShadow = tower.receiveShadow = true; C.scene.add(tower);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, 0.5, 24), new THREE.MeshStandardMaterial({ color: 0x6a2a22, roughness: 0.8 })); band.position.set(x, h * 0.62, z); C.scene.add(band);

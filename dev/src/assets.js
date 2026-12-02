@@ -13,9 +13,25 @@ export const A = { gltf: {}, clips: {}, tex: {}, env: null, ready: false };
 const MODELS = ['iris', 'counter', 'marksman', 'marksman2', 'lobber', 'auditor', 'civ_m', 'civ_f', 'trashcan', 'barrel_red', 'barrel_blue', 'crate', 'barrier', 'covered_car',
   'utility_box', 'trashbag', 'cardboard', 'hydrant', 'street_lamp', 'fire_barrel',
   // the Meshy-made cast and set pieces (rigged to a 3ds Max Biped; motion retargeted from the Rocketbox clips at load)
-  'archivist', 'abacus'];
+  'archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug'];
+// Meshy models are only parsed on the nights that use them (their textures are big; a phone shouldn't decode them all)
+export const MESHY_MODELS = ['archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug'];
+const ACT_PACK = { 0: 'pack8.js', 1: 'pack8.js', 2: 'pack8.js', 3: 'pack8.js', 10: 'pack8.js', 4: 'pack9.js', 5: 'pack9.js', 6: 'pack9.js', 7: 'pack10.js', 8: 'pack10.js', 9: 'pack10.js' };
+const NIGHT_MODELS = { 0: ['moth'], 1: ['tug'], 2: ['archivist', 'vat', 'rook'], 3: ['printer'], 5: ['diver'], 6: ['orderly', 'lighthouse'], 7: ['rook'], 8: ['deputy'], 9: ['weil', 'abacus'], 10: ['moth'] };
 // Meshy characters: which Rocketbox body their clips are sampled from, and which clips they need
-export const RETARGET = { archivist: { src: 'counter', clips: ['m_idle_angry_01', 'm_walk_cool_01', 'm_run_fast_01', 'm_walk_bruised', 'm_run_injured'] } };
+const MCLIPS = ['m_idle_angry_01', 'm_walk_cool_01', 'm_run_fast_01', 'm_walk_bruised', 'm_run_injured'], FCLIPS = ['f_idle_angry_01', 'f_walk_cool_01', 'f_run_fast_01', 'f_walk_bruised', 'f_run_injured'];
+export const RETARGET = { archivist: { src: 'counter', clips: MCLIPS }, orderly: { src: 'counter', clips: MCLIPS }, diver: { src: 'counter', clips: MCLIPS },
+  deputy: { src: 'civ_f', clips: FCLIPS }, weil: { src: 'civ_f', clips: ['f_idle_neutral_01', ...FCLIPS.slice(1)] },
+  rook: { src: 'counter', clips: ['m_idle_neutral_01', 'm_walk_cool_01'] }, moth: { src: 'counter', clips: ['m_idle_neutral_01', 'm_walk_cool_01', 'm_crouch_idle'] } };
+// clips for a Meshy body are made the first time that body is used (a night only pays for its own cast)
+const _rtDst = {};
+export function clipFor(ck) {
+  if (A.clips[ck] || ck.indexOf(':') < 0) return A.clips[ck];
+  const [key, clip] = ck.split(':'), r = RETARGET[key];
+  if (!r || !A.gltf[key] || !A.gltf[r.src] || !A.clips[clip]) return null;
+  const dst = _rtDst[key] || (_rtDst[key] = SkeletonUtils.clone(A.gltf[key].scene));
+  return (A.clips[ck] = retargetClip(A.clips[clip], SkeletonUtils.clone(A.gltf[r.src].scene), dst, ck));
+}
 const ANIMS = ['f_idle_neutral_01', 'f_walk_cool_01', 'f_run_fast_01', 'm_idle_neutral_01', 'm_walk_cool_01', 'm_run_fast_01',
   'm_idle_angry_01', 'f_idle_angry_01', 'm_crouch_idle', 'f_crouch_idle', 'm_walk_bruised', 'm_run_injured', 'f_walk_bruised', 'f_run_injured'];
 const TEXTURES = ['asphalt_02_d', 'asphalt_02_n', 'asphalt_02_arm', 'pavement_03_d', 'pavement_03_n', 'pavement_03_arm',
@@ -33,16 +49,18 @@ async function getBuf(name) {
   const r = await fetch(name); if (!r.ok) throw new Error('missing ' + name); return r.arrayBuffer();
 }
 
-export async function loadAssets(onProgress) {
-  const total = PACKS.length + MODELS.length + ANIMS.length + TEXTURES.length + 1;
+export async function loadAssets(onProgress, night) {
+  const want = new Set(NIGHT_MODELS[night] || []), models = MODELS.filter(m => !MESHY_MODELS.includes(m) || want.has(m));
+  const total = PACKS.length + models.length + ANIMS.length + TEXTURES.length + 1;
   let done = 0;
   const tick = () => { done++; onProgress && onProgress(done / total); };
   for (const p of PACKS) { try { await loadScript(p); } catch (e) { /* loose files fallback */ } tick(); }
+  if (want.size && ACT_PACK[night]) { try { await loadScript(ACT_PACK[night]); } catch (e) { /* loose files */ } }
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
   const tl = new THREE.TextureLoader();
   const parseGLB = async (name) => gl.parseAsync(await getBuf(name), '');
   const jobs = [];
-  for (const m of MODELS) jobs.push(parseGLB(`${m}.glb`).then(g => { A.gltf[m] = g; tick(); }));
+  for (const m of models) jobs.push(parseGLB(`${m}.glb`).then(g => { A.gltf[m] = g; tick(); }));
   for (const a of ANIMS) jobs.push(parseGLB(`anim_${a}.glb`).then(g => { A.clips[a] = prepClip(g.animations[0], a); tick(); }));
   for (const t of TEXTURES) jobs.push(getBuf(`${t}.webp`).then(buf => {
     const url = URL.createObjectURL(new Blob([buf], { type: 'image/webp' }));
@@ -62,11 +80,6 @@ export async function loadAssets(onProgress) {
   }));
   await Promise.all(jobs);
   for (const c of A.gltf.auditor.animations) A.clips['aud_' + c.name.toLowerCase()] = c;
-  for (const [key, r] of Object.entries(RETARGET)) {
-    if (!A.gltf[key] || !A.gltf[r.src]) continue;
-    const dst = SkeletonUtils.clone(A.gltf[key].scene);
-    for (const c of r.clips) if (A.clips[c]) A.clips[`${key}:${c}`] = retargetClip(A.clips[c], SkeletonUtils.clone(A.gltf[r.src].scene), dst, `${key}:${c}`);
-  }
   A.ready = true;
 }
 
@@ -105,7 +118,7 @@ export function makeCharacter(key, clipKeys) {
   const mixer = new THREE.AnimationMixer(obj);
   const actions = {};
   for (const [label, ck] of Object.entries(clipKeys)) {
-    const clip = A.clips[ck];
+    const clip = clipFor(ck);
     if (!clip) continue;
     const act = mixer.clipAction(clip); act.play(); act.setEffectiveWeight(label === 'idle' ? 1 : 0);
     actions[label] = act;

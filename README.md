@@ -10,17 +10,17 @@ The whole game: **Moth's parlor** (the hub, below Pier 9) and a chart of Cantor 
 
 Chapter 1 runs about 45–60 minutes, later chapters 20–30. Checkpoints per area, XP and levels, a skill tree inked on her arm, memory fragments in every area; progress saves on the device. Chapter map and scripts: [`docs/story/CHAPTERS.md`](docs/story/CHAPTERS.md); engineering plan and log: [`docs/GAME_PLAN.md`](docs/GAME_PLAN.md).
 
-**Play:** open `index.html` (it loads `pack1.js`–`pack7.js` from the same folder; pack4 is the sound bank, pack5 the Act 1 music and theme, pack6 and pack7 the Act 2 and Act 3 scores). Deploys as-is on Cloudflare Pages / GitHub Pages from the repo root.
+**Play:** open `index.html` (it loads `pack1.js`–`pack10.js` from the same folder (pack8–10 hold the Meshy cast and set pieces per act, fetched only by the nights that use them); pack4 is the sound bank, pack5 the Act 1 music and theme, pack6 and pack7 the Act 2 and Act 3 scores). Deploys as-is on Cloudflare Pages / GitHub Pages from the repo root.
 
 ## Layout
-- `index.html`, `pack1.js` … `pack7.js` — the playable build (everything flat at the root)
+- `index.html`, `pack1.js` … `pack10.js` — the playable build (everything flat at the root)
 - `dev/` — source (`src/`), HTML template, build scripts and raw assets (`assets_src/`)
 
 ## Rebuild
 ```
 cd dev && npm install
 node build.js        # src/ -> ../index.html
-python3 pack.py      # assets_src/ -> ../pack1.js..pack3.js (only when assets change)
+python3 pack.py      # assets_src/ -> ../pack1.js..pack3.js + Meshy per-act packs ../pack8.js..pack10.js (only when assets change)
 python3 -I sfx/build_sfx.py /tmp/sfxdl   # sound picks -> assets_sfx/, src/sfx_manifest.js, ../pack4.js (needs the CC0 downloads)
 python3 -I music/compose.py /tmp/sfxdl/fs && python3 -I music/build_music.py   # score -> ../pack5.js (pip: dawdreamer pedalboard)
 ACT=2 python3 -I music/compose.py /tmp/sfxdl/fs && ACT=2 python3 -I music/build_music.py   # Act 2 score -> ../pack6.js (ACT=3 -> pack7.js)
@@ -31,7 +31,7 @@ ACT=2 python3 -I music/compose.py /tmp/sfxdl/fs && ACT=2 python3 -I music/build_
 - Null (Iris) and Census troopers + motion capture: Microsoft Rocketbox Avatar Library (MIT)
 - Civilians (Moth's uncounted, the informant): Rocketbox Male_Adult_18 and Female_Adult_14 (MIT)
 - Extra motion capture (angry idles, injured walk/run, crouch idles): Rocketbox animation library (MIT)
-- The Archivist and the Abacus frame: generated with Meshy on a paid plan (owned outright); the Archivist plays the Rocketbox clips through a load-time retarget
+- Generated with Meshy on a paid plan (owned outright): the Archivist, Deputy Anand, Registrar Weil, the orderlies, the divers, Inspector Rook, Moth, the Abacus frame, the pulping vat, the tally-office printer, the Old Light and the Pier 9 tug. The characters play the Rocketbox clips through a load-time retarget
 - Facades: Poly Haven large_red_bricks, factory_brick, painted_plaster_wall (CC0)
 - Auditor heavy armour: Mixamo "Vanguard" (via three.js examples; Adobe Mixamo terms)
 - Engine: three.js (MIT), cannon-es (MIT)

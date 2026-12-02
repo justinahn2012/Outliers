@@ -2,6 +2,7 @@
 // A player should be able to say where they are from a single frame without reading the HUD.
 import * as THREE from 'three';
 import { G, rand } from './state.js';
+import { placeModel } from './meshyprops.js';
 
 const canvasTex = (w, h, draw, srgb = true) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x, w, h);
@@ -167,25 +168,30 @@ export function buildLandmarks(C, H) {
 
   // ---------------- Zone 8, Pier 9 Docks: a tug moored on the north water, fenders on the quay
   {
-    const g = new THREE.Group();
-    const hullM = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: 0.5, metalness: 0.4 }), boot = new THREE.MeshStandardMaterial({ color: 0x6a1a14, roughness: 0.6 });
-    const add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
-    add(new THREE.BoxGeometry(11, 2.2, 5), hullM, -1.5, 0, 0);
-    const bow = new THREE.CylinderGeometry(2.5, 2.5, 2.2, 3, 1, false, 0, Math.PI); bow.rotateY(-Math.PI / 2); bow.scale(1.2, 1, 1); add(bow, hullM, 4, 0, 0);
-    add(new THREE.BoxGeometry(11.1, 0.3, 5.1), boot, -1.5, -0.95, 0);
-    add(new THREE.BoxGeometry(3.2, 2.4, 3.0), new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.5 }), -0.5, 2.3, 0);
-    add(new THREE.BoxGeometry(3.25, 0.4, 3.05), glowMat(0.95, 0.85, 0.65), -0.5, 2.8, 0);
-    // the deck is what the camera sees: a lighter boat-shaped plate with a white rail line round it
-    const deckM = new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.8 });
-    add(new THREE.BoxGeometry(11, 0.08, 4.7), deckM, -1.5, 1.12, 0);
-    { const bd = new THREE.CylinderGeometry(2.35, 2.35, 0.08, 3, 1, false, 0, Math.PI); bd.rotateY(-Math.PI / 2); bd.scale(1.2, 1, 1); add(bd, deckM, 4, 1.12, 0); }
-    for (const z of [-2.45, 2.45]) add(new THREE.BoxGeometry(11, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: 0xd8dce0 }), -1.5, 1.4, z);
-    add(new THREE.CylinderGeometry(0.45, 0.45, 1.6, 14), new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.5 }), -2.8, 2.6, 0);
-    add(new THREE.CylinderGeometry(0.46, 0.46, 0.35, 14), boot, -2.8, 3.1, 0);
-    add(new THREE.CylinderGeometry(0.06, 0.06, 4, 6), new THREE.MeshStandardMaterial({ color: 0x2a2c30 }), 0.6, 5.5, 0);
-    for (const [c, x, z] of [[[3, 3, 3.2], 0.6, 0], [[3, 0.2, 0.2], 0.2, -1.55], [[0.2, 3, 0.4], 0.2, 1.55]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), toneMapped: false })); l.position.set(x, c[0] === 3 && c[1] === 3 ? 7.5 : 3.7, z); g.add(l); }
-    for (let k = 0; k < 8; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.12, 8, 14), new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.95 })); t.position.set(-6 + k * 1.4, 0.2, 2.6); g.add(t); }
-    g.position.set(-1, -0.2, -135.5); g.userData.static = true; scene.add(g);
+    // the Meshy tug (black hull, red boot, tyres, white wheelhouse, banded funnel), bow east, deck at the quay's height
+    const tugM = placeModel(C, 'tug', -1.7, 0, -135.5, { w: 13.5 }, Math.PI);
+    if (tugM) { tugM.position.y = 0.92 - 0.36 * tugM.userData.s; stat(-1.7, -0.2, -135.5, 6.7, 1.3, 2.4); }
+    else {
+      const g = new THREE.Group();
+      const hullM = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: 0.5, metalness: 0.4 }), boot = new THREE.MeshStandardMaterial({ color: 0x6a1a14, roughness: 0.6 });
+      const add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+      add(new THREE.BoxGeometry(11, 2.2, 5), hullM, -1.5, 0, 0);
+      const bow = new THREE.CylinderGeometry(2.5, 2.5, 2.2, 3, 1, false, 0, Math.PI); bow.rotateY(-Math.PI / 2); bow.scale(1.2, 1, 1); add(bow, hullM, 4, 0, 0);
+      add(new THREE.BoxGeometry(11.1, 0.3, 5.1), boot, -1.5, -0.95, 0);
+      add(new THREE.BoxGeometry(3.2, 2.4, 3.0), new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.5 }), -0.5, 2.3, 0);
+      add(new THREE.BoxGeometry(3.25, 0.4, 3.05), glowMat(0.95, 0.85, 0.65), -0.5, 2.8, 0);
+      // the deck is what the camera sees: a lighter boat-shaped plate with a white rail line round it
+      const deckM = new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.8 });
+      add(new THREE.BoxGeometry(11, 0.08, 4.7), deckM, -1.5, 1.12, 0);
+      { const bd = new THREE.CylinderGeometry(2.35, 2.35, 0.08, 3, 1, false, 0, Math.PI); bd.rotateY(-Math.PI / 2); bd.scale(1.2, 1, 1); add(bd, deckM, 4, 1.12, 0); }
+      for (const z of [-2.45, 2.45]) add(new THREE.BoxGeometry(11, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: 0xd8dce0 }), -1.5, 1.4, z);
+      add(new THREE.CylinderGeometry(0.45, 0.45, 1.6, 14), new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.5 }), -2.8, 2.6, 0);
+      add(new THREE.CylinderGeometry(0.46, 0.46, 0.35, 14), boot, -2.8, 3.1, 0);
+      add(new THREE.CylinderGeometry(0.06, 0.06, 4, 6), new THREE.MeshStandardMaterial({ color: 0x2a2c30 }), 0.6, 5.5, 0);
+      for (const [c, x, z] of [[[3, 3, 3.2], 0.6, 0], [[3, 0.2, 0.2], 0.2, -1.55], [[0.2, 3, 0.4], 0.2, 1.55]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), toneMapped: false })); l.position.set(x, c[0] === 3 && c[1] === 3 ? 7.5 : 3.7, z); g.add(l); }
+      for (let k = 0; k < 8; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.12, 8, 14), new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.95 })); t.position.set(-6 + k * 1.4, 0.2, 2.6); g.add(t); }
+      g.position.set(-1, -0.2, -135.5); g.userData.static = true; scene.add(g);
+    }
     addSpot(-1, 4, -133, 0xfff0d0, 6, 9, 1.6);
     const rope = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.9 });
     for (const [bx, sx] of [[-8, -5.5], [4, 2.5]]) { const len = Math.hypot(bx - sx, 3.0); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, len, 5), rope); r.position.set((bx + sx) / 2, 0.6, -131.8); r.rotation.z = Math.PI / 2; r.rotation.y = Math.atan2(-3, bx - sx); scene.add(r); }

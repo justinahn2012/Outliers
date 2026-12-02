@@ -24,7 +24,7 @@ import { createHero, updateHeroVisual, blendLocomotion } from './hero.js';
 import { makeScarf } from './scarf.js';
 import { spawnEnemy, removeEnemy, updateEnemyVisual, setRagdoll, setEnemyGlow, ETYPES } from './enemies.js';
 import { initInput, moveVector, input } from './input.js';
-import { loadAssets, A, makeCharacter, addRim } from './assets.js';
+import { loadAssets, A, makeCharacter, addRim, RETARGET } from './assets.js';
 import { Powers, Shock, Front, sharedHaloTexture as sharedHalo } from './powers.js';
 import { ZONES, GATES, zoneAt, rectOf } from './level.js';
 import { CHAPTER, NIGHT, goNight, NIGHT_LIST, nightOpen, ENDINGS, fragTotalAll, fragCount as fragsIn } from './chapters/index.js';
@@ -245,7 +245,7 @@ async function boot() {
   const btn = document.getElementById('startbtn');
   btn.disabled = true;
   try {
-    await loadAssets((p) => { btn.textContent = `LOADING ${Math.round(p * 100)}%`; });
+    await loadAssets((p) => { btn.textContent = `LOADING ${Math.round(p * 100)}%`; }, NIGHT);
   } catch (err) {
     btn.textContent = 'LOAD FAILED — RELOAD'; console.error(err); return;
   }
@@ -2770,10 +2770,12 @@ function spawnNPCs() {
   for (const N of level.npcs || []) {
     if (N.need && !(PROG.nights[N.need] && PROG.nights[N.need].done)) continue;
     const look = NPC_LOOK[N.who] || NPC_LOOK.uncounted, fem = N.f ?? (look[0] ? look[0] === 'f' : (k % 2 === 1)), pre = fem ? 'f' : 'm';
-    const c = N.model ? makeCharacter(N.model, N.clips || { idle: 'aud_idle' }) : makeCharacter(fem ? 'civ_f' : 'civ_m', { idle: N.pose === 'crouch' ? `${pre}_crouch_idle` : `${pre}_idle_neutral_01` });
+    // Rook and Moth have their own (Meshy) bodies; everyone else is a tinted civilian
+    const own = !N.model && A.gltf[N.who] && RETARGET[N.who] && N.pose !== 'crouch' ? N.who : null;
+    const c = N.model ? makeCharacter(N.model, N.clips || { idle: 'aud_idle' }) : own ? makeCharacter(own, { idle: `${own}:m_idle_neutral_01` }) : makeCharacter(fem ? 'civ_f' : 'civ_m', { idle: N.pose === 'crouch' ? `${pre}_crouch_idle` : `${pre}_idle_neutral_01` });
     if (N.model) c.obj.scale.setScalar(N.scale || 1);
     const tint = N.tint || look[1];
-    if (!N.model) for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint));
+    if (!N.model && !own) for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint));
     c.obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
     const root = new THREE.Group(); root.add(c.obj); root.position.set(N.x, N.y || 0, N.z); root.rotation.y = N.ry || 0; scene.add(root);
     if (c.actions.idle) c.actions.idle.time = Math.random() * 3;
@@ -3104,6 +3106,8 @@ function updateCamera(rdt) {
     cx = (r[1] - r[0]) <= 2 * mx ? (r[0] + r[1]) / 2 : clamp(cx, r[0] + mx, r[1] - mx);
     cz = (r[3] - r[2]) <= mzN + mzS ? (r[2] + r[3]) / 2 - 1 : clamp(cz, r[2] + mzN, r[3] - mzS);
     if (o.openW) cx = Math.max(cx, r[0] + 2.5) ;
+    if (o.ahead) cz = Math.max(r[2] + 1, cz - o.ahead);   // look further north (a tall landmark at the far wall)
+    if (o.zoom) dist *= o.zoom;
   }
   const tgt = _v1.set(cx, 0, cz);
   if (!camState.init) { camState.look.copy(tgt); camState.dist = dist + 14; camState.init = true; }

@@ -2,6 +2,7 @@
 // (scene, addSpot, sign, L ...) and the world helpers H (mesh, stat, statCyl, glowMat, canvas ...).
 import * as THREE from 'three';
 import { drawLedger } from './ledger.js';
+import { placeModel } from './meshyprops.js';
 
 const darkMetal = () => new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.55, metalness: 0.7 });
 const texCache = new Map();
@@ -60,20 +61,30 @@ export function conveyor(C, H, x0, z0, x1, z1, y) {
 
 // the pulping vat: an iron tank glowing orange from the burner, paper churning in it
 export function vat(C, H, x, z, r) {
+  // the Meshy vat (riveted iron, valve wheel, gauge, rail) when it's there; the churning pulp and its glow stay live on top
+  const M = placeModel(C, 'vat', x, 0, z, { w: r * 2 });
+  if (M) {
+    const s = M.userData.s;   // model units: pulp surface 0.41, inner rim radius 0.79, wall top 0.45
+    return vatTop(C, H, x, z, r, 0.78 * s, 0.42 * s, 0.45 * s, true);
+  }
   const tank = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, 2.4, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a2421, roughness: 0.75, metalness: 0.55, side: THREE.DoubleSide }));
   tank.position.set(x, 1.2, z); tank.castShadow = tank.receiveShadow = true; C.scene.add(tank);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.14, 8, 48), darkMetal()); rim.rotation.x = Math.PI / 2; rim.position.set(x, 2.4, z); C.scene.add(rim);
+  return vatTop(C, H, x, z, r, r * 0.97, 1.9, 2.4);
+}
+function vatTop(C, H, x, z, r, pr, py, hh, model = false) {
   const [c, g] = H.canvas(256, 256);
   for (let i = 0; i < 900; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 124; g.fillStyle = `rgba(${200 + Math.random() * 40},${190 + Math.random() * 40},${170 + Math.random() * 30},0.9)`; g.save(); g.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); g.rotate(Math.random() * 6); g.fillRect(-6, -4, 12, 8); g.restore(); }
   const pulpT = new THREE.CanvasTexture(c);
-  const pulp = new THREE.Mesh(new THREE.CircleGeometry(r * 0.97, 40), new THREE.MeshStandardMaterial({ map: pulpT, color: 0xb8ab96, roughness: 0.95, emissive: new THREE.Color(0.5, 0.18, 0.04), emissiveIntensity: 0.28 }));
-  pulp.rotation.x = -Math.PI / 2; pulp.position.set(x, 1.9, z); C.scene.add(pulp); pulp.userData.noBatch = true; C.L.noBatch.push(pulp);
-  const glow = new THREE.Mesh(new THREE.RingGeometry(r * 0.2, r * 0.95, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 0.6, 0.15), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  glow.rotation.x = -Math.PI / 2; glow.position.set(x, 1.93, z); C.scene.add(glow); C.L.noBatch.push(glow);
-  H.statCyl(x, 1.2, z, r, 2.4);
-  const sp = C.addSpot(x, 4.6, z, 0xff7a2a, 11, 14, 2, 0.4);
+  const pulp = new THREE.Mesh(new THREE.CircleGeometry(pr, 40), new THREE.MeshStandardMaterial({ map: pulpT, color: 0xb8ab96, roughness: 0.95, emissive: new THREE.Color(0.5, 0.18, 0.04), emissiveIntensity: 0.28 }));
+  pulp.rotation.x = -Math.PI / 2; pulp.position.set(x, py, z); pulp.userData.noBatch = true; C.L.noBatch.push(pulp);
+  if (!model) C.scene.add(pulp);   // the model has its own sculpted pulp; it only gets the warm glow
+  const glow = new THREE.Mesh((model ? new THREE.CircleGeometry(pr * 0.98, 40) : new THREE.RingGeometry(pr * 0.2, pr * 0.98, 40)), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 0.6, 0.15), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  glow.rotation.x = -Math.PI / 2; glow.position.set(x, py + 0.03, z); C.scene.add(glow); C.L.noBatch.push(glow);
+  H.statCyl(x, hh / 2, z, r, hh);
+  const sp = C.addSpot(x, hh + 2.2, z, 0xff7a2a, 11, 14, 2, 0.4);
   const prev = C.L.updateExtra;
-  C.L.updateExtra = (dt, center) => { if (prev) prev(dt, center); pulp.rotation.z += dt * 0.25; glow.material.opacity = 0.1 + Math.sin(G_t()) * 0.03; };
+  C.L.updateExtra = (dt, center) => { if (prev) prev(dt, center); pulp.rotation.z += dt * 0.25; glow.material.opacity = (model ? 0.045 : 0.1) + Math.sin(G_t()) * (model ? 0.015 : 0.03); };
   return sp;
 }
 const G_t = () => (performance.now() / 1000) * 3.1;

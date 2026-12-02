@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { G, GRP, ALL, clamp, damp, rand } from './state.js';
-import { makeCharacter, findBone, blobShadow, addRim } from './assets.js';
+import { makeCharacter, findBone, blobShadow, addRim, A } from './assets.js';
 import { makeShieldVisual } from './shield.js';
 import { drawLedger } from './ledger.js';
 import { aimArm, twoBoneIK, blendLocomotion, softTex } from './hero.js';
@@ -12,6 +12,7 @@ import { aimArm, twoBoneIK, blendLocomotion, softTex } from './hero.js';
 const MALE = { idle: 'm_idle_angry_01', walk: 'm_walk_cool_01', run: 'm_run_fast_01', hwalk: 'm_walk_bruised', hrun: 'm_run_injured' };
 const FEMALE = { idle: 'f_idle_angry_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' };
 const MESHY = (k) => ({ idle: `${k}:m_idle_angry_01`, walk: `${k}:m_walk_cool_01`, run: `${k}:m_run_fast_01`, hwalk: `${k}:m_walk_bruised`, hrun: `${k}:m_run_injured` });
+const MESHYF = (k, idle = 'f_idle_angry_01') => ({ idle: `${k}:${idle}`, walk: `${k}:f_walk_cool_01`, run: `${k}:f_run_fast_01`, hwalk: `${k}:f_walk_bruised`, hrun: `${k}:f_run_injured` });
 const CIVM = { idle: 'm_idle_neutral_01', walk: 'm_walk_cool_01', run: 'm_run_fast_01', hwalk: 'm_walk_bruised', hrun: 'm_run_injured' };
 export const ETYPES = {
   counter:  { hp: 60,  speed: 3.9, mass: 80,  scale: 1.0,  model: 'counter',  clips: MALE,   stagger: 14, grip: true, label: 'COUNTER', walkRef: 1.5, runRef: 5.0 },
@@ -24,10 +25,10 @@ export const ETYPES = {
   lamplighter: { hp: 640, speed: 3.0, mass: 400, scale: 1.0, drone: 'lamp', stagger: 9999, grip: false, label: 'LAMPLIGHTER', hover: 7.5, boss: true },
   // later nights
   archivist: { hp: 460, speed: 2.6, mass: 260, scale: 1.14, model: 'archivist', clips: MESHY('archivist'), stagger: 70, grip: false, label: 'ARCHIVIST', walkRef: 1.5, runRef: 5.0, boss: true, heavy: true },
-  deputy:    { hp: 520, speed: 3.0, mass: 240, scale: 1.12, model: 'marksman2', clips: FEMALE, stagger: 70, grip: false, label: 'DEPUTY ANAND', walkRef: 1.45, runRef: 5.2, boss: true },
-  weil:      { hp: 700, speed: 2.4, mass: 300, scale: 1.08, model: 'civ_f', clips: { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' }, stagger: 9999, grip: false, label: 'REGISTRAR C. WEIL · LIVE', walkRef: 1.45, runRef: 5.2, boss: true },
-  orderly:   { hp: 55,  speed: 3.8, mass: 78,  scale: 1.0,  model: 'counter',  clips: MALE,   stagger: 14, grip: true, label: 'ORDERLY', walkRef: 1.5, runRef: 5.0 },
-  diver:     { hp: 70,  speed: 3.4, mass: 90,  scale: 1.02, model: 'lobber',   clips: MALE,   stagger: 14, grip: true, label: 'DIVER', walkRef: 1.5, runRef: 5.0 },
+  deputy:    { hp: 520, speed: 3.0, mass: 240, scale: 1.07, model: 'deputy', clips: MESHYF('deputy'), stagger: 70, grip: false, label: 'DEPUTY ANAND', walkRef: 1.45, runRef: 5.2, boss: true },
+  weil:      { hp: 700, speed: 2.4, mass: 300, scale: 1.05, model: 'weil', clips: MESHYF('weil', 'f_idle_neutral_01'), stagger: 9999, grip: false, label: 'REGISTRAR C. WEIL · LIVE', walkRef: 1.45, runRef: 5.2, boss: true },
+  orderly:   { hp: 55,  speed: 3.8, mass: 78,  scale: 0.98, model: 'orderly',  clips: MESHY('orderly'),   stagger: 14, grip: true, label: 'ORDERLY', walkRef: 1.5, runRef: 5.0 },
+  diver:     { hp: 70,  speed: 3.4, mass: 90,  scale: 1.0,  model: 'diver',    clips: MESHY('diver'),   stagger: 14, grip: true, label: 'DIVER', walkRef: 1.5, runRef: 5.0 },
   witness:   { hp: 30,  speed: 1.3, mass: 70,  scale: 0.97, model: 'civ_m',  clips: CIVM,   stagger: 6,  grip: true, label: 'WITNESS', walkRef: 1.5, runRef: 5.0, civilian: true },
   camera:    { hp: 40,  speed: 3.6, mass: 10,  scale: 1.0,  drone: 'clerk', stagger: 1, grip: true, label: 'LIVE', hover: 3.4 },
   corrector: { hp: 600, speed: 3.2, mass: 400, scale: 1.0, drone: 'lamp', stagger: 9999, grip: false, label: 'CORRECTOR', hover: 6.5, boss: true },
@@ -158,19 +159,22 @@ function makeRifle() {
 }
 const padMat = new THREE.MeshStandardMaterial({ color: 0x150b00, emissive: 0xffa040, emissiveIntensity: 1.8 });
 
+// the Meshy cast only loads on its own nights; anywhere else (a debug spawn) they fall back to their old bodies
+const FALLBACK = { archivist: ['marksman', MALE], deputy: ['marksman2', FEMALE], weil: ['civ_f', { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' }], orderly: ['counter', MALE], diver: ['lobber', MALE] };
 export function spawnEnemy(type, x, z) {
   const def = ETYPES[type];
   if (def.drone) return spawnDrone(type, def, x, z);
-  const c = makeCharacter(def.model, def.clips);
+  const [mk, mc] = !A.gltf[def.model] && FALLBACK[type] ? FALLBACK[type] : [def.model, def.clips];
+  const c = makeCharacter(mk, mc);
   const s = def.scale;
   const root = new THREE.Group(); const model = new THREE.Group(); root.add(model); model.add(c.obj);
   c.obj.scale.setScalar(s * (type === 'auditor' ? 1 : 1));
   // per-type silhouettes (characters.md Fix 10): Security cap brim (Marksman), fire helmet + air cylinder (Lobber), riot
   // visor + bulk (Warden); hide the gear each model carries that isn't ours
   if (type === 'warden') c.obj.scale.set(s * 1.055, s, s * 1.055);
-  const HIDE = { marksman: /pistol/, lobber: /flashlight/, warden: /machinegun|shotgun|pistol/, deputy: /pistol/, diver: /flashlight/ }[type];
+  const HIDE = { marksman: /pistol/, lobber: /flashlight/, warden: /machinegun|shotgun|pistol/ }[type];
   // colour the later nights' people: Halden whites, divers in black rubber, the Archivist sooted, Weil in Registrar grey
-  const TINT = { orderly: [1.9, 1.9, 1.95], diver: [0.35, 0.38, 0.42], weil: [0.85, 0.85, 0.92], witness: [1.0, 0.95, 0.9], deputy: [0.8, 0.82, 0.9] }[type];
+  const TINT = { witness: [1.0, 0.95, 0.9] }[type];
   if (TINT) c.obj.traverse(o => { if (o.isMesh && o.material && o.material.color && !(o.material.alphaTest > 0)) { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(...TINT)); } });
   if (HIDE) c.obj.traverse(o => { if (o.isMesh && HIDE.test(o.material.name)) o.visible = false; });
   model.position.y = -0.85 * s;
