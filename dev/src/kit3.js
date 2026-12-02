@@ -321,7 +321,10 @@ export function desks(C, H, x0, x1, z0, z1, sx = 3.2, sz = 3.0, keep = []) {
 export function gasLamp(C, H, x, z) {
   if (placeModel(C, 's_gaslamp', x, 0, z, { h: 4.0 })) {
     // Meshy lamp: fluted iron post, a four-sided lantern at 83% of its height; the flame glows inside it
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.26), H.glowMat(2.6, 1.9, 1.0)); glass.position.set(x, 3.32, z); C.scene.add(glass);
+    // its panes are painted dark, so the lit glass is a tapered shell just outside them (2.98-3.38 m, 0.2 -> 0.29 m half-width); additive, so the iron frame still reads through
+    const gm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.5, 0.21), toneMapped: false, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.29 * Math.SQRT2, 0.2 * Math.SQRT2, 0.4, 4, 1, true), gm); glass.rotation.y = Math.PI / 4; glass.position.set(x, 3.18, z); C.scene.add(glass);
+    if (C.L.noBatch) C.L.noBatch.push(glass);
     H.statCyl(x, 1.6, z, 0.14, 3.2); C.addSpot(x, 3.3, z, 0xffb070, 11, 12, 2); return;
   }
   const iron = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6, metalness: 0.7 });
