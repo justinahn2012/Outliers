@@ -4,6 +4,7 @@
 // docs/story/CHAPTERS.md "The parlor".
 import * as THREE from 'three';
 import { figure } from '../kit2.js';
+import { placeModel } from '../meshyprops.js';
 
 const world = {
   seed: 41, dry: true, fill: 0x07060a,
@@ -17,22 +18,28 @@ const world = {
     const wood = new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: 0x1b1512, roughness: 0.8 });
     const leather = new THREE.MeshStandardMaterial({ color: 0x4a1812, roughness: 0.55 }), brass = new THREE.MeshStandardMaterial({ color: 0x9a7a3a, roughness: 0.35, metalness: 0.8 });
     // the chair: a reclined tattoo chair on an iron pedestal, the right armrest out wide for the arm
-    const chair = new THREE.Group();
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.5, 16), dark); ped.position.y = 0.25; chair.add(ped);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.7), leather); seat.position.set(0, 0.58, 0); chair.add(seat);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.9), leather); back.position.set(0, 0.86, -0.68); back.rotation.x = -0.75; chair.add(back);
-    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.7), leather); legs.position.set(0, 0.45, 0.62); legs.rotation.x = 0.35; chair.add(legs);
-    for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, s > 0 ? 0.95 : 0.6), leather); a.position.set(s * (s > 0 ? 0.52 : 0.38), 0.74, -0.1); chair.add(a); }
-    chair.position.set(-1.6, 0, -0.6); chair.rotation.y = 0.35; chair.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(chair);
+    // the Meshy chair (oxblood leather, the right armrest out on its bracket, chrome pedestal) or the old stand-in
+    if (!placeModel(C, 's_tattoochair', -1.6, 0, -0.6, { d: 1.85 }, 0.35)) {
+      const chair = new THREE.Group();
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.5, 16), dark); ped.position.y = 0.25; chair.add(ped);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.7), leather); seat.position.set(0, 0.58, 0); chair.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.9), leather); back.position.set(0, 0.86, -0.68); back.rotation.x = -0.75; chair.add(back);
+      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.7), leather); legs.position.set(0, 0.45, 0.62); legs.rotation.x = 0.35; chair.add(legs);
+      for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, s > 0 ? 0.95 : 0.6), leather); a.position.set(s * (s > 0 ? 0.52 : 0.38), 0.74, -0.1); chair.add(a); }
+      chair.position.set(-1.6, 0, -0.6); chair.rotation.y = 0.35; chair.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(chair);
+    }
     H.stat(-1.6, 0.5, -0.6, 0.45, 0.5, 0.75, 0.35);
     // Moth's bench: ink, the coil machine, a lamp, paper
-    H.mesh(new THREE.BoxGeometry(2.2, 0.08, 0.8), wood, 1.9, 0.92, -1.6);
-    for (const [x, z] of [[0.9, -1.9], [2.9, -1.9], [0.9, -1.3], [2.9, -1.3]]) H.mesh(new THREE.BoxGeometry(0.07, 0.9, 0.07), wood, x, 0.45, z);
+    // Moth's bench: the Meshy one carries its own ink bottles, coil machine, lamp and stencils
+    if (!placeModel(C, 's_bench', 1.9, 0, -1.6, { w: 2.2 })) {
+      H.mesh(new THREE.BoxGeometry(2.2, 0.08, 0.8), wood, 1.9, 0.92, -1.6);
+      for (const [x, z] of [[0.9, -1.9], [2.9, -1.9], [0.9, -1.3], [2.9, -1.3]]) H.mesh(new THREE.BoxGeometry(0.07, 0.9, 0.07), wood, x, 0.45, z);
+      const glass = new THREE.MeshStandardMaterial({ color: 0x120c0a, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.85 });
+      for (let k = 0; k < 6; k++) H.mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.14 + (k % 3) * 0.04, 10), glass, 1.1 + k * 0.17, 1.03, -1.85 + (k % 2) * 0.12, 0, false);
+      H.mesh(new THREE.BoxGeometry(0.5, 0.02, 0.36), new THREE.MeshStandardMaterial({ color: 0xe0d6bf, roughness: 0.9 }), 2.4, 0.97, -1.5, 0.2, false);
+      H.mesh(new THREE.TorusGeometry(0.06, 0.025, 8, 16), brass, 2.0, 1.0, -1.4, 0, false);
+    }
     H.stat(1.9, 0.5, -1.6, 1.15, 0.5, 0.45);
-    const glass = new THREE.MeshStandardMaterial({ color: 0x120c0a, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.85 });
-    for (let k = 0; k < 6; k++) H.mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.14 + (k % 3) * 0.04, 10), glass, 1.1 + k * 0.17, 1.03, -1.85 + (k % 2) * 0.12, 0, false);
-    H.mesh(new THREE.BoxGeometry(0.5, 0.02, 0.36), new THREE.MeshStandardMaterial({ color: 0xe0d6bf, roughness: 0.9 }), 2.4, 0.97, -1.5, 0.2, false);
-    H.mesh(new THREE.TorusGeometry(0.06, 0.025, 8, 16), brass, 2.0, 1.0, -1.4, 0, false);
     const coffee = H.mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.22, 14), new THREE.MeshStandardMaterial({ color: 0x2a2624, roughness: 0.4, metalness: 0.6 }), 3.6, 0.62, 3.6);
     H.mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), dark, 3.6, 0.25, 3.6); H.stat(3.6, 0.3, 3.6, 0.36, 0.3, 0.36);
     // oil lamps: the warm, flickering light of a room the city can't see

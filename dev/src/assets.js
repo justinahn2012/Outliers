@@ -14,22 +14,43 @@ const MODELS = ['iris', 'counter', 'marksman', 'marksman2', 'lobber', 'auditor',
   'utility_box', 'trashbag', 'cardboard', 'hydrant', 'street_lamp', 'fire_barrel',
   // the Meshy-made cast and set pieces (rigged to a 3ds Max Biped; motion retargeted from the Rocketbox clips at load)
   'archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug',
-  'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'dash', 'informant'];
+  'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'dash', 'informant',
+  // Meshy drones: the Lamplighter, the Clerk and the sky fliers fly every night; the Corrector and the LIVE camera only on theirs
+  'lamplighter', 'clerk', 'skydrone', 'spinner', 'corrector', 'camera',
+  // the Census foot soldiers (Meshy uniforms, one family); the Rocketbox bodies stay loaded as the clips' source and fallbacks
+  'c_counter', 'c_marksman', 'c_lobber', 'c_warden',
+  // each later night's own things to throw
+  'p_ledgers', 'p_filecart', 'p_churn', 'p_luggage', 'p_barrier2', 'p_buoy', 'p_lobsterpot', 'p_gurney', 'p_medcart', 'p_serverrack', 'p_strongbox', 'p_ticker',
+  // set pieces
+  's_boxcar', 's_cabinet', 's_desk', 's_gaslamp', 's_tattoochair', 's_bench',
+  // the city's people: three men and three women besides the two Rocketbox civilians (every night)
+  'cm1', 'cm2', 'cm3', 'cf1', 'cf2', 'cf3'];
 // Meshy models are only parsed on the nights that use them (their textures are big; a phone shouldn't decode them all)
-export const MESHY_MODELS = ['archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'dash', 'informant'];
+export const MESHY_MODELS = ['archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'dash', 'informant', 'corrector', 'camera', 'p_ledgers', 'p_filecart', 'p_churn', 'p_luggage', 'p_barrier2', 'p_buoy', 'p_lobsterpot', 'p_gurney', 'p_medcart', 'p_serverrack', 'p_strongbox', 'p_ticker', 's_boxcar', 's_cabinet', 's_desk', 's_gaslamp', 's_tattoochair', 's_bench'];
 // which Meshy packs a night fetches: pack8 Act 1 set, pack9 Act 2, pack10 Act 3, pack11 Moth's people (parlor, the Recount, the present)
-const NIGHT_PACKS = { 0: ['pack11.js'], 1: ['pack8.js'], 2: ['pack8.js'], 3: ['pack8.js'], 5: ['pack9.js'], 6: ['pack9.js'], 7: ['pack10.js', 'pack11.js'], 8: ['pack10.js'], 9: ['pack10.js'], 10: ['pack11.js'] };
-const NIGHT_MODELS = { 0: ['moth', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'informant'], 1: ['tug', 'informant'], 2: ['archivist', 'vat', 'rook'], 3: ['printer'], 5: ['diver'], 6: ['orderly', 'lighthouse'],
-  7: ['rook', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2'], 8: ['deputy'], 9: ['weil', 'abacus'], 10: ['moth', 'dash'] };
+const NIGHT_PACKS = { 0: ['pack11.js'], 1: ['pack8.js'], 2: ['pack8.js'], 3: ['pack8.js'], 4: ['pack9.js'], 5: ['pack9.js'], 6: ['pack9.js'], 7: ['pack10.js', 'pack11.js'], 8: ['pack10.js'], 9: ['pack10.js'], 10: ['pack11.js'] };
+const NIGHT_MODELS = { 0: ['moth', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'informant', 's_tattoochair', 's_bench'], 1: ['tug', 'informant'], 2: ['archivist', 'vat', 'rook', 'p_ledgers', 'p_filecart'], 3: ['printer', 'p_churn', 'p_luggage', 'p_filecart', 's_boxcar', 's_cabinet', 's_desk'], 4: ['corrector', 'p_barrier2'], 5: ['diver', 'p_buoy', 'p_lobsterpot', 's_gaslamp'], 6: ['orderly', 'lighthouse', 'p_gurney', 'p_medcart', 's_cabinet', 's_desk'],
+  7: ['rook', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 's_gaslamp'], 8: ['deputy', 'p_serverrack', 'p_filecart', 's_cabinet'], 9: ['weil', 'abacus', 'camera', 'p_strongbox', 'p_ticker', 'p_ledgers', 's_desk'], 10: ['moth', 'dash'] };
 // Meshy characters: which Rocketbox body their clips are sampled from, and which clips they need
 const MCLIPS = ['m_idle_angry_01', 'm_walk_cool_01', 'm_run_fast_01', 'm_walk_bruised', 'm_run_injured'], FCLIPS = ['f_idle_angry_01', 'f_walk_cool_01', 'f_run_fast_01', 'f_walk_bruised', 'f_run_injured'];
-export const RETARGET = { archivist: { src: 'counter', clips: MCLIPS }, orderly: { src: 'counter', clips: MCLIPS }, diver: { src: 'counter', clips: MCLIPS },
+export const RETARGET = { archivist: { src: 'counter', clips: MCLIPS },
+  c_counter: { src: 'counter', clips: MCLIPS }, c_lobber: { src: 'counter', clips: MCLIPS }, c_warden: { src: 'counter', clips: MCLIPS }, c_marksman: { src: 'civ_f', clips: FCLIPS }, orderly: { src: 'counter', clips: MCLIPS }, diver: { src: 'counter', clips: MCLIPS },
   deputy: { src: 'civ_f', clips: FCLIPS }, weil: { src: 'civ_f', clips: ['f_idle_neutral_01', ...FCLIPS.slice(1)] },
   rook: { src: 'counter', clips: ['m_idle_neutral_01', 'm_walk_cool_01'] }, moth: { src: 'counter', clips: ['m_idle_neutral_01', 'm_walk_cool_01', 'm_crouch_idle'] },
-  unc_m1: { src: 'counter', clips: ['m_idle_neutral_01', 'm_crouch_idle'] }, unc_m2: { src: 'counter', clips: ['m_idle_neutral_01', 'm_crouch_idle'] },
-  unc_f1: { src: 'civ_f', clips: ['f_idle_neutral_01', 'f_crouch_idle'] }, unc_f2: { src: 'civ_f', clips: ['f_idle_neutral_01', 'f_crouch_idle'] }, kid: { src: 'civ_f', clips: ['f_idle_neutral_01', 'f_crouch_idle'] },
+  unc_m1: { src: 'counter', clips: ['m_idle_neutral_01', 'm_crouch_idle', 'm_walk_cool_01'] }, unc_m2: { src: 'counter', clips: ['m_idle_neutral_01', 'm_crouch_idle', 'm_walk_cool_01'] },
+  unc_f1: { src: 'civ_f', clips: ['f_idle_neutral_01', 'f_crouch_idle', 'f_walk_cool_01'] }, unc_f2: { src: 'civ_f', clips: ['f_idle_neutral_01', 'f_crouch_idle', 'f_walk_cool_01'] }, kid: { src: 'civ_f', clips: ['f_idle_neutral_01', 'f_crouch_idle'] },
   dash: { src: 'counter', clips: ['m_idle_neutral_01', 'm_crouch_idle'] },
   informant: { src: 'counter', clips: ['m_idle_neutral_01', 'm_walk_cool_01', 'm_run_fast_01', 'm_walk_bruised', 'm_run_injured', 'm_crouch_idle'] } };
+const CIVM_RT = ['m_idle_neutral_01', 'm_walk_cool_01', 'm_run_fast_01', 'm_walk_bruised', 'm_run_injured', 'm_crouch_idle'];
+const CIVF_RT = ['f_idle_neutral_01', 'f_walk_cool_01', 'f_run_fast_01', 'f_walk_bruised', 'f_run_injured', 'f_crouch_idle'];
+for (const k of ['cm1', 'cm2', 'cm3']) RETARGET[k] = { src: 'counter', clips: CIVM_RT };
+for (const k of ['cf1', 'cf2', 'cf3']) RETARGET[k] = { src: 'civ_f', clips: CIVF_RT };
+// a civilian body: k picks from the pool (the two Rocketbox civilians plus the Meshy residents that are loaded)
+const CIV_M = ['civ_m', 'cm1', 'cm2', 'cm3'], CIV_F = ['civ_f', 'cf1', 'cf2', 'cf3'];
+export function civKey(fem, k) { const pool = (fem ? CIV_F : CIV_M).filter(x => A.gltf[x]); return pool[((k | 0) % pool.length + pool.length) % pool.length]; }
+// the clip names for that body (the Meshy ones play retargeted copies)
+export function civClips(key, clips) { if (key === 'civ_m' || key === 'civ_f') return clips; const o = {}; for (const [n, c] of Object.entries(clips)) o[n] = `${key}:${c}`; return o; }
+export const isRocketCiv = (key) => key === 'civ_m' || key === 'civ_f';
 export const MODEL_SEX = { rook: 'm', moth: 'm', dash: 'm', informant: 'm', kid: 'f', unc_m1: 'm', unc_m2: 'm', unc_f1: 'f', unc_f2: 'f' };
 // clips for a Meshy body are made the first time that body is used (a night only pays for its own cast)
 const _rtDst = {};

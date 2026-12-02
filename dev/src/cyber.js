@@ -8,6 +8,7 @@ import { ZONES } from './level.js';
 import * as CANNON from 'cannon-es';
 import { G, GRP, ALL } from './state.js';
 import { registerTemplate } from './props.js';
+import { A } from './assets.js';
 import { drawLedger, drawTally, drawPixel, ledgerFit } from './ledger.js';
 
 const CYAN = new THREE.Color(0x19d3e6), PINK = new THREE.Color(0xff2e7a), AMBER = new THREE.Color(0xff9a1f), CIVIC = new THREE.Color(0xbff6ff), VIOLET = new THREE.Color(0x9b7bff);
@@ -57,7 +58,8 @@ const adRect = (i) => new THREE.Vector4((i % 4) * 0.25, 1 - (512 + Math.floor(i 
 
 // ------------------------------------------------------------------ TAG atlas: 8 x 8 slots of 128 x 32, white on clear (tinted per instance)
 const TAG = { norec: 29, census: { counter: 0, marksman: 1, lobber: 2, warden: 3, clerk: 4, auditor: 5, lamplighter: 6, informant: 11, archivist: 32, deputy: 33, weil: 34, orderly: 35, diver: 36, camera: 37, corrector: 38, witness: 11 }, null: 8, nullName: 9, out: 10, civ: 12, halden: 19, locked: 20, obj: 21 };
-const PROP_SLOT = { trash: 21, trashR: 21, barrel: 22, drum: 22, crate: 23, box: 23, barrier: 24, car: 25, utility: 25, bag: 26, fire: 26, container: 27, spinner: 30, skydrone: 31, chunk: 28, wallslab: 28, riotshield: 24, cagedoor: 24 };
+const PROP_SLOT = { trash: 21, trashR: 21, barrel: 22, drum: 22, crate: 23, box: 23, barrier: 24, car: 25, utility: 25, bag: 26, fire: 26, container: 27, spinner: 30, skydrone: 31, chunk: 28, wallslab: 28, riotshield: 24, cagedoor: 24,
+  ledgers: 39, filecart: 40, churn: 41, luggage: 42, barrier2: 24, buoy: 43, lobsterpot: 44, gurney: 45, medcart: 46, serverrack: 47, strongbox: 48, ticker: 49 };
 function buildTagAtlas() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d');
   const slot = (i, draw) => { x.save(); x.translate((i % 8) * 128, Math.floor(i / 8) * 32); x.beginPath(); x.rect(0, 0, 128, 32); x.clip(); draw(); x.restore(); };
@@ -94,6 +96,8 @@ function buildTagAtlas() {
   const objs = ['BIN', 'DRUM', 'CRATE', 'BARRIER', 'VEHICLE', 'BAG', 'CONTAINER', 'DEBRIS'];
   // her records are in her own pixel face
   objs.forEach((o, k) => slot(21 + k, () => { drawPixel(x, `OBJ ${44 + k}-${110 + k * 7}`, 4, 2, 2, '#fff'); drawPixel(x, (o.length > 8 ? '·' : '· ') + o, 4, 17, 2, '#fff'); }));
+  // the later nights' own things to throw
+  ['LEDGERS', 'TROLLEY', 'CHURN', 'LUGGAGE', 'BUOY', 'TRAP', 'GURNEY', 'MED CART', 'SERVER', 'STRONGBOX', 'TICKER'].forEach((o, k) => slot(39 + k, () => { drawPixel(x, `OBJ ${52 + k}-${171 + k * 7}`, 4, 2, 2, '#fff'); drawPixel(x, (o.length > 8 ? '·' : '· ') + o, 4, 17, 2, '#fff'); }));
   // fliers: nobody aboard (she isn't pulling families out of the sky)
   slot(30, () => { drawPixel(x, 'SPINNER 9-204', 4, 2, 2, '#fff'); drawPixel(x, '· AUTOPILOT', 4, 17, 2, '#fff'); });
   slot(31, () => { drawPixel(x, 'OBJ 51-162', 4, 2, 2, '#fff'); drawPixel(x, '· DELIVERY', 4, 17, 2, '#fff'); });
@@ -809,8 +813,24 @@ export function makeCyber(scene, level, wet, world, CH) {
     const parcel = new THREE.MeshStandardMaterial({ color: 0x8a6a46, roughness: 0.9 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x0a0f14, metalness: 0.9, roughness: 0.1, envMapIntensity: 1.5 });
     const rotorMat = new THREE.MeshBasicMaterial({ color: 0x6a7078, transparent: true, opacity: 0.12, depthWrite: false });
+    // Meshy fliers when loaded: model scaled to width w, centred, its middle at y 0 (ry turns its nose to +z)
+    const fitModel = (key, w, ry) => {
+      const m = A.gltf[key].scene.clone(true); m.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), s = w / Math.max(sz.x, sz.z);
+      m.scale.setScalar(s); m.position.set(-(bb.min.x + bb.max.x) / 2 * s, -bb.min.y * s - sz.y * s / 2, -(bb.min.z + bb.max.z) / 2 * s);
+      const p = new THREE.Group(); p.rotation.y = ry; p.add(m); m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material.envMapIntensity = 1.5; } });
+      return { o: p, s, h: sz.y * s };
+    };
     const mkDrone = (col) => {
       const g = new THREE.Group();
+      if (A.gltf.skydrone) {
+        // the parcel drone: grey quad in round guards, cyan strip, a parcel in a cradle; static rotor blurs over its fans
+        const M = fitModel('skydrone', 1.2, 0); g.add(M.o);
+        for (const [x, y, z] of [[0.57, 0.84, 0.48], [-0.56, 0.84, 0.48], [0.61, 0.83, -0.44], [-0.57, 0.84, -0.47]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.33 * M.s, 0.33 * M.s, 0.01, 14), rotorMat); r.position.set(x * M.s, y * M.s - M.h / 2 + 0.02, z * M.s); g.add(r); }
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), toneMapped: false })); led.position.set(0, 0.1, 0.5); g.add(led);
+        const led2 = led.clone(); led2.position.z = -0.5; g.add(led2);
+        g.userData = { led: [led, led2], kind: 'drone' }; return mergeByMaterial(g, [led, led2]);
+      }
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.6), dark); g.add(b);
       for (const [x, z] of [[0.38, 0.38], [-0.38, 0.38], [0.38, -0.38], [-0.38, -0.38]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 12), rotorMat); r.position.set(x, 0.07, z); g.add(r); }
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), parcel); p.position.y = -0.3; g.add(p);
@@ -818,8 +838,23 @@ export function makeCyber(scene, level, wet, world, CH) {
       const led2 = led.clone(); led2.position.z = -0.32; g.add(led2);
       g.userData = { led: [led, led2], kind: 'drone' }; return mergeByMaterial(g, [led, led2]);
     };
+    const mkSpinnerModel = (census, g) => {
+      // the air taxi: graphite body, glass canopy, four thruster pods, cyan flank strips (its nose turned to +z)
+      const M = fitModel('spinner', 4.6, Math.PI / 2); g.add(M.o); const top = M.h / 2;
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.25, 0.2), toneMapped: false })); tail.position.set(0, 0, -2.28); g.add(tail);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.5, 2.7), toneMapped: false })); head.position.set(0, -0.05, 2.3); g.add(head);
+      const under = new THREE.MeshBasicMaterial({ color: (census ? AMBER : CYAN).clone().multiplyScalar(2.0), toneMapped: false });
+      for (const [x, z] of [[0.66, 0.32], [-0.67, 0.38], [0.66, -0.32], [-0.67, -0.38]]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.2 * M.s, 14), under); d.rotation.x = Math.PI / 2; d.position.set(z * M.s, -top + 0.02, -x * M.s); g.add(d); }
+      const mark = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.4, 2.6), toneMapped: false })); mark.position.set(0, top + 0.03, -0.6); g.add(mark);
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24), new THREE.ShaderMaterial({ uniforms: { uC: { value: (census ? AMBER : CYAN).clone().multiplyScalar(0.2) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexShader: 'varying vec2 vP; void main(){ vP = position.xy / 3.2; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform vec3 uC; varying vec2 vP; void main(){ float r = length(vP); gl_FragColor = vec4(uC * pow(max(0.0, 1.0 - r), 2.0), 1.0); }' }));
+      pool.rotation.x = -Math.PI / 2; scene.add(pool); wet.hide.push(pool);
+      g.userData = { mark, kind: 'spinner', pool }; return mergeByMaterial(g, [mark]);
+    };
     const mkSpinner = (census) => {
       const g = new THREE.Group();
+      if (A.gltf.spinner) return mkSpinnerModel(census, g);
       const hull = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 3.6), dark); g.add(hull);
       const nose = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.8), dark); nose.position.set(0, -0.05, 2.0); g.add(nose);
       const can = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, 1.6), glass); can.position.set(0, 0.5, 0.3); g.add(can);

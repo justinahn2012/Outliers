@@ -4,6 +4,7 @@ import { makeShieldVisual, SHIELD_SIZE } from './shield.js';
 import * as CANNON from 'cannon-es';
 import { G, GRP, ALL, clamp, rand } from './state.js';
 import { A } from './assets.js';
+import { dequantize } from './meshyprops.js';
 import { containerTexture, containerMatSet } from './level.js';
 
 // Every liftable thing is a photoscanned prop with real mass and real durability.
@@ -28,6 +29,19 @@ export const DEFS = {
   riotshield: { proc: 'riotshield', mass: 16, hp: 170, shape: 'box', metal: true, label: 'RIOT SHIELD' },
   chunk:   { mass: 2.5, hp: 6, shape: 'box', label: 'DEBRIS' },
   wallslab: { mass: 120, hp: 240, shape: 'box', stone: true, label: 'WALL' },   // torn out of a building by Rewrite
+  // each later night's own things to throw (Meshy models, loaded only on their nights; fit = size in metres, fb = stand-in)
+  ledgers:    { model: 'p_ledgers', fit: { w: 0.55 }, fb: 'box', mass: 6, hp: 16, shape: 'box', soft: true, label: 'LEDGERS' },
+  filecart:   { model: 'p_filecart', fit: { w: 1.0 }, fb: 'crate', mass: 40, hp: 120, shape: 'box', metal: true, label: 'FILE TROLLEY' },
+  churn:      { model: 'p_churn', fit: { h: 0.75 }, fb: 'drum', mass: 18, hp: 70, shape: 'cyl', metal: true, label: 'MILK CHURN' },
+  luggage:    { model: 'p_luggage', fit: { w: 1.6 }, fb: 'crate', mass: 55, hp: 110, shape: 'box', wood: true, label: 'LUGGAGE TROLLEY' },
+  barrier2:   { model: 'p_barrier2', fit: { w: 2.4 }, fb: 'barrier', mass: 120, hp: 260, shape: 'box', label: 'ROAD BARRIER' },
+  buoy:       { model: 'p_buoy', fit: { h: 1.8 }, fb: 'barrel', mass: 90, hp: 220, shape: 'cyl', metal: true, label: 'BUOY' },
+  lobsterpot: { model: 'p_lobsterpot', fit: { w: 0.85 }, fb: 'crate', mass: 8, hp: 20, shape: 'box', wood: true, label: 'LOBSTER POT' },
+  gurney:     { model: 'p_gurney', fit: { w: 2.0 }, fb: 'crate', mass: 45, hp: 120, shape: 'box', metal: true, label: 'GURNEY' },
+  medcart:    { model: 'p_medcart', fit: { h: 1.0 }, fb: 'utility', mass: 35, hp: 100, shape: 'box', metal: true, label: 'MEDICINE CART' },
+  serverrack: { model: 'p_serverrack', fit: { h: 2.0 }, fb: 'utility', mass: 140, hp: 300, shape: 'box', metal: true, label: 'SERVER RACK' },
+  strongbox:  { model: 'p_strongbox', fit: { w: 0.8 }, fb: 'crate', mass: 70, hp: 260, shape: 'box', metal: true, label: 'STRONGBOX' },
+  ticker:     { model: 'p_ticker', fit: { h: 1.15 }, fb: 'box', mass: 25, hp: 40, shape: 'box', label: 'STOCK TICKER' },
 };
 
 const TEMPLATES = {};
@@ -64,6 +78,7 @@ function template(type) {
     m.castShadow = m.receiveShadow = true; g.add(m);
     return (TEMPLATES[type] = { g, size: new THREE.Vector3(6.06, 2.59, 2.44) });
   }
+  if (!A.gltf[def.model] && def.fb) return (TEMPLATES[type] = template(def.fb));
   const src = A.gltf[def.model].scene;
   src.updateMatrixWorld(true);
   const g = new THREE.Group();
@@ -71,11 +86,17 @@ function template(type) {
     if (!o.isMesh) return;
     let top = o; while (top.parent && top.parent !== src && top.parent.type !== 'Scene') top = top.parent;
     if (def.parts && !def.parts(top.name)) return;
-    const m = new THREE.Mesh(o.geometry, o.material);
+    const m = new THREE.Mesh(def.fit ? dequantize(o.geometry) : o.geometry, o.material);
     m.applyMatrix4(o.matrixWorld);
     m.castShadow = m.receiveShadow = true;
     g.add(m);
   });
+  if (def.fit) {
+    // Meshy models come normalised (longest side 1.9): scale to the size the prop really is
+    const b0 = new THREE.Box3().setFromObject(g), s0 = b0.getSize(new THREE.Vector3());
+    const k = def.fit.h ? def.fit.h / s0.y : def.fit.w / Math.max(s0.x, s0.z), K = new THREE.Matrix4().makeScale(k, k, k);
+    for (const m of g.children) { m.applyMatrix4(K); if (m.material) { m.material = m.material.clone(); m.material.envMapIntensity = 1.2; } }
+  }
   mergeGroupByMaterial(g);      // one draw per material, not per sub-mesh
   const box = new THREE.Box3().setFromObject(g);
   const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());

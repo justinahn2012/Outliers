@@ -24,7 +24,7 @@ import { createHero, updateHeroVisual, blendLocomotion } from './hero.js';
 import { makeScarf } from './scarf.js';
 import { spawnEnemy, removeEnemy, updateEnemyVisual, setRagdoll, setEnemyGlow, ETYPES } from './enemies.js';
 import { initInput, moveVector, input } from './input.js';
-import { loadAssets, A, makeCharacter, addRim, RETARGET, MODEL_SEX } from './assets.js';
+import { loadAssets, A, makeCharacter, addRim, RETARGET, MODEL_SEX, civKey, civClips, isRocketCiv } from './assets.js';
 import { Powers, Shock, Front, sharedHaloTexture as sharedHalo } from './powers.js';
 import { ZONES, GATES, zoneAt, rectOf } from './level.js';
 import { CHAPTER, NIGHT, goNight, NIGHT_LIST, nightOpen, ENDINGS, fragTotalAll, fragCount as fragsIn } from './chapters/index.js';
@@ -2438,8 +2438,11 @@ const PARTY = [];
 function clearParty() { for (const f of PARTY) scene.remove(f.root); PARTY.length = 0; }
 RESET_HOOKS.push(clearParty);
 function spawnFollower(x, z, i) {
-  const fem = i % 2 === 1, c = makeCharacter(fem ? 'civ_f' : 'civ_m', fem ? { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01' } : { idle: 'm_idle_neutral_01', walk: 'm_walk_cool_01' });
-  const tint = NPC_LOOK.uncounted[1]; for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint).multiplyScalar(0.9 + (i % 3) * 0.08));
+  // the eleven: Moth's uncounted bodies when they're loaded (the Recount), otherwise tinted civilians
+  const fem = i % 2 === 1, uk = (fem ? ['unc_f1', 'unc_f2'] : ['unc_m1', 'unc_m2'])[(i >> 1) % 2], own = A.gltf[uk] ? uk : null;
+  const c = own ? makeCharacter(own, fem ? { idle: `${own}:f_idle_neutral_01`, walk: `${own}:f_walk_cool_01` } : { idle: `${own}:m_idle_neutral_01`, walk: `${own}:m_walk_cool_01` })
+    : makeCharacter(fem ? 'civ_f' : 'civ_m', fem ? { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01' } : { idle: 'm_idle_neutral_01', walk: 'm_walk_cool_01' });
+  const tint = NPC_LOOK.uncounted[1]; if (!own) for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint).multiplyScalar(0.9 + (i % 3) * 0.08));
   c.obj.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
   const root = new THREE.Group(); root.add(c.obj); root.position.set(x, 0, z); scene.add(root);
   const f = { c, root, i, w: 0, fade: 1 }; PARTY.push(f); return f;
@@ -2727,8 +2730,8 @@ function makeCiv(x, z, i) {
   const fem = i % 2 === 1;
   // Moth's uncounted: ordinary people in ordinary clothes (no chips, no Census kit)
   // caged: crouched and cowering (motion capture); freed: they run for it
-  const c = makeCharacter(fem ? 'civ_f' : 'civ_m', fem ? { idle: 'f_crouch_idle', walk: 'f_walk_cool_01', run: 'f_run_fast_01' } : { idle: 'm_crouch_idle', walk: 'm_walk_cool_01', run: 'm_run_fast_01' });
-  for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...[[1, 1, 1], [1, 1, 1], [1.12, 0.95, 0.85], [0.85, 0.95, 1.1]][i % 4]));
+  const ck = civKey(fem, i + 1), c = makeCharacter(ck, civClips(ck, fem ? { idle: 'f_crouch_idle', walk: 'f_walk_cool_01', run: 'f_run_fast_01' } : { idle: 'm_crouch_idle', walk: 'm_walk_cool_01', run: 'm_run_fast_01' }));
+  if (isRocketCiv(ck)) for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...[[1, 1, 1], [1, 1, 1], [1.12, 0.95, 0.85], [0.85, 0.95, 1.1]][i % 4]));
   // they have to read in the dark of Cold Storage (characters.md): a warm lift and a pale rim on them, a warm pool under them
   for (const m of c.mats) if (!(m.alphaTest > 0)) { if (m.emissive) { m.emissive = new THREE.Color(0xffe2c0); m.emissiveIntensity = 0.06; } addRim(m, 0xffe8d0, 0.35, 0.8); }
   const root = new THREE.Group(); root.add(c.obj); c.obj.position.y = 0; scene.add(root);
@@ -2752,9 +2755,9 @@ let crowdN = 0;
 function spawnCitizen(spec, anywhere) {
   const lane = spec.lanes[Math.floor(Math.random() * spec.lanes.length)], [lx, z0, z1] = lane;
   const fem = Math.random() < 0.5, i = crowdN++;
-  const c = makeCharacter(fem ? 'civ_f' : 'civ_m', fem ? { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01' } : { idle: 'm_idle_neutral_01', walk: 'm_walk_cool_01', run: 'm_run_fast_01' });
+  const ck = civKey(fem, i + (fem ? 1 : 0)), c = makeCharacter(ck, civClips(ck, fem ? { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01' } : { idle: 'm_idle_neutral_01', walk: 'm_walk_cool_01', run: 'm_run_fast_01' }));
   const tint = TINTS[i % TINTS.length];
-  for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint));
+  if (isRocketCiv(ck)) for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint));
   c.obj.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
   const root = new THREE.Group(); root.add(c.obj); scene.add(root);
   const dir = Math.random() < 0.5 ? 1 : -1, z = anywhere ? z0 + Math.random() * (z1 - z0) : (dir > 0 ? z0 : z1);

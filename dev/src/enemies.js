@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { G, GRP, ALL, clamp, damp, rand } from './state.js';
-import { makeCharacter, findBone, blobShadow, addRim, A } from './assets.js';
+import { makeCharacter, findBone, blobShadow, addRim, A, civKey, civClips } from './assets.js';
 import { makeShieldVisual } from './shield.js';
 import { drawLedger } from './ledger.js';
 import { aimArm, twoBoneIK, blendLocomotion, softTex } from './hero.js';
@@ -15,11 +15,11 @@ const MESHY = (k) => ({ idle: `${k}:m_idle_angry_01`, walk: `${k}:m_walk_cool_01
 const MESHYF = (k, idle = 'f_idle_angry_01') => ({ idle: `${k}:${idle}`, walk: `${k}:f_walk_cool_01`, run: `${k}:f_run_fast_01`, hwalk: `${k}:f_walk_bruised`, hrun: `${k}:f_run_injured` });
 const CIVM = { idle: 'm_idle_neutral_01', walk: 'm_walk_cool_01', run: 'm_run_fast_01', hwalk: 'm_walk_bruised', hrun: 'm_run_injured' };
 export const ETYPES = {
-  counter:  { hp: 60,  speed: 3.9, mass: 80,  scale: 1.0,  model: 'counter',  clips: MALE,   stagger: 14, grip: true, label: 'COUNTER', walkRef: 1.5, runRef: 5.0 },
-  marksman: { hp: 50,  speed: 3.4, mass: 75,  scale: 0.97, model: 'marksman2', clips: FEMALE, stagger: 12, grip: true, label: 'MARKSMAN', walkRef: 1.45, runRef: 5.2 },
-  lobber:   { hp: 55,  speed: 3.2, mass: 85,  scale: 1.04, model: 'lobber',   clips: MALE,   stagger: 14, grip: true, label: 'LOBBER', walkRef: 1.5, runRef: 5.0 },
+  counter:  { hp: 60,  speed: 3.9, mass: 80,  scale: 1.0,  model: 'c_counter',  clips: MESHY('c_counter'),   stagger: 14, grip: true, label: 'COUNTER', walkRef: 1.5, runRef: 5.0 },
+  marksman: { hp: 50,  speed: 3.4, mass: 75,  scale: 0.99, model: 'c_marksman', clips: MESHYF('c_marksman'), stagger: 12, grip: true, label: 'MARKSMAN', walkRef: 1.45, runRef: 5.2 },
+  lobber:   { hp: 55,  speed: 3.2, mass: 85,  scale: 1.0,  model: 'c_lobber',   clips: MESHY('c_lobber'),   stagger: 14, grip: true, label: 'LOBBER', walkRef: 1.5, runRef: 5.0 },
   auditor:  { hp: 520, speed: 2.5, mass: 650, scale: 1.62, model: 'auditor',  clips: { idle: 'aud_idle', walk: 'aud_walk', run: 'aud_run' }, stagger: 9999, grip: false, label: 'AUDITOR', walkRef: 1.3, runRef: 4.0 },
-  warden:   { hp: 95,  speed: 2.7, mass: 110, scale: 1.08, model: 'marksman', clips: MALE,   stagger: 26, grip: true, label: 'WARDEN', walkRef: 1.5, runRef: 5.0, shield: true },
+  warden:   { hp: 95,  speed: 2.7, mass: 110, scale: 1.03, model: 'c_warden', clips: MESHY('c_warden'),   stagger: 26, grip: true, label: 'WARDEN', walkRef: 1.5, runRef: 5.0, shield: true },
   informant:{ hp: 40,  speed: 5.6, mass: 70,  scale: 0.97, model: 'informant', clips: { idle: 'informant:m_idle_neutral_01', walk: 'informant:m_walk_cool_01', run: 'informant:m_run_fast_01', hwalk: 'informant:m_walk_bruised', hrun: 'informant:m_run_injured' },   stagger: 6,  grip: true, label: 'INFORMANT', walkRef: 1.5, runRef: 5.0 },
   clerk:    { hp: 26,  speed: 4.4, mass: 10,  scale: 1.0,  drone: 'clerk', stagger: 1, grip: true, label: 'CLERK', hover: 2.5 },
   lamplighter: { hp: 640, speed: 3.0, mass: 400, scale: 1.0, drone: 'lamp', stagger: 9999, grip: false, label: 'LAMPLIGHTER', hover: 7.5, boss: true },
@@ -35,6 +35,56 @@ export const ETYPES = {
 };
 
 // Census drones: a small Clerk (stamps objects so they can't be lifted) and the big Lamplighter searchlight
+// Meshy drone bodies. Model units (longest side 1.9): fan centres [x, y from the bottom, z, radius] measured from each
+// mesh, a beacon/lens/tally where the model has one. The meshes' own blades can't turn, so each fan gets a spinning blur.
+const DRONE_KEY = { lamplighter: 'lamplighter', corrector: 'corrector', clerk: 'clerk', camera: 'camera' };
+const DRONE_MESHY = {
+  lamplighter: { w: 4.0, ry: 0, fans: [[0.5, 0.79, 0.51, 0.3], [-0.5, 0.79, 0.5, 0.3], [0.57, 0.81, -0.49, 0.3], [-0.57, 0.81, -0.48, 0.3]], beacon: [0.01, 1.11, 0.07], lens: [0, 0.03, 0.41] },
+  corrector: { w: 4.4, ry: Math.PI / 2, fans: [[-0.14, 0.78, 0.64, 0.2], [-0.14, 0.78, -0.64, 0.2], [0.57, 0.78, 0.64, 0.2], [0.57, 0.78, -0.64, 0.2]] },
+  clerk: { w: 1.4, ry: 0, fans: [[0.61, 0.87, 0.5, 0.26], [-0.61, 0.87, 0.5, 0.26], [0.62, 0.87, -0.5, 0.26], [-0.61, 0.87, -0.5, 0.26]] },
+  camera: { w: 1.5, ry: Math.PI / 2, fans: [[0.55, 0.5, 0.47, 0.32], [-0.57, 0.47, 0.35, 0.32], [0.55, 0.5, -0.49, 0.32], [-0.57, 0.47, -0.34, 0.32]], tally: [-0.5, 0.95, 0] },
+};
+function meshyDrone(type) {
+  const key = DRONE_KEY[type], D = DRONE_MESHY[key], src = A.gltf[key];
+  const g = new THREE.Group(), inner = new THREE.Group(); inner.rotation.y = D.ry; g.add(inner);
+  const m = src.scene.clone(true); m.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+  const s = D.w / Math.max(sz.x, sz.z), H = sz.y * s;
+  m.scale.setScalar(s); m.position.set(-(bb.min.x + bb.max.x) / 2 * s, -bb.min.y * s - H / 2, -(bb.min.z + bb.max.z) / 2 * s); inner.add(m);
+  const mats = [];
+  m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.material = o.material.clone(); o.material.emissive = new THREE.Color(0); o.material.envMapIntensity = 1.5; mats.push(o.material); });
+  const P = (v) => new THREE.Vector3(v[0] * s, v[1] * s - H / 2, v[2] * s);
+  const bladeMat = new THREE.MeshBasicMaterial({ color: 0x15171a, transparent: true, opacity: 0.55, depthWrite: false });
+  const blurMat = new THREE.MeshBasicMaterial({ color: 0x9aa0a8, transparent: true, opacity: 0.14, depthWrite: false });
+  const rotors = [];
+  for (const f of D.fans) {
+    const r = f[3] * s, rot = new THREE.Group(); rot.position.copy(P(f)).y += 0.02; inner.add(rot);
+    for (const a of [0, Math.PI / 2]) { const bl = new THREE.Mesh(new THREE.BoxGeometry(r * 1.8, 0.008, r * 0.16), bladeMat); bl.rotation.y = a; rot.add(bl); }
+    const blur = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 20), blurMat); blur.rotation.x = -Math.PI / 2; blur.position.y = 0.006; rot.add(blur);
+    rotors.push(rot);
+  }
+  let beacon = null, beaconGlow = null;
+  if (D.beacon) {
+    beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0x1a0c00, emissive: 0xffb040, emissiveIntensity: 0.6 }));
+    beacon.position.copy(P(D.beacon)); inner.add(beacon);
+    beaconGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: new THREE.Color(2.4, 1.2, 0.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    beaconGlow.scale.setScalar(1.4); beaconGlow.position.copy(P(D.beacon)).y += 0.05; beaconGlow.renderOrder = 9; inner.add(beaconGlow);
+  }
+  if (D.lens) {
+    // the searchlight's hot lens: faces forward and down, where the beam comes from
+    const lens = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: new THREE.Color(2.6, 2.6, 2.4), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    lens.scale.setScalar(0.9); lens.position.copy(P(D.lens)).y += 0.15; lens.renderOrder = 9; inner.add(lens);
+  }
+  if (D.tally) {
+    // LIVE: the red tally light on top of the camera
+    const t = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.25, 0.2), toneMapped: false }));
+    t.position.copy(P(D.tally)); inner.add(t);
+    const tg = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: new THREE.Color(2.4, 0.2, 0.15), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    tg.scale.setScalar(0.45); tg.position.copy(t.position); inner.add(tg);
+  }
+  return { g, mats, rotors, beacon, beaconGlow };
+}
+
 function droneVisual(kind) {
   const big = kind === 'lamp', S = big ? 2.6 : 1;
   const g = new THREE.Group(); const mats = [];
@@ -160,18 +210,20 @@ function makeRifle() {
 const padMat = new THREE.MeshStandardMaterial({ color: 0x150b00, emissive: 0xffa040, emissiveIntensity: 1.8 });
 
 // the Meshy cast only loads on its own nights; anywhere else (a debug spawn) they fall back to their old bodies
-const FALLBACK = { archivist: ['marksman', MALE], deputy: ['marksman2', FEMALE], weil: ['civ_f', { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' }], orderly: ['counter', MALE], diver: ['lobber', MALE], informant: ['civ_m', CIVM] };
+const FALLBACK = { counter: ['counter', MALE], marksman: ['marksman2', FEMALE], lobber: ['lobber', MALE], warden: ['marksman', MALE], archivist: ['marksman', MALE], deputy: ['marksman2', FEMALE], weil: ['civ_f', { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' }], orderly: ['counter', MALE], diver: ['lobber', MALE], informant: ['civ_m', CIVM] };
 export function spawnEnemy(type, x, z) {
   const def = ETYPES[type];
   if (def.drone) return spawnDrone(type, def, x, z);
-  const [mk, mc] = !A.gltf[def.model] && FALLBACK[type] ? FALLBACK[type] : [def.model, def.clips];
+  let [mk, mc] = !A.gltf[def.model] && FALLBACK[type] ? FALLBACK[type] : [def.model, def.clips];
+  // witnesses are whoever lives there: any of the city's people
+  if (type === 'witness') { const fem = Math.random() < 0.5; mk = civKey(fem, Math.floor(Math.random() * 4)); mc = civClips(mk, fem ? { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' } : CIVM); }
   const c = makeCharacter(mk, mc);
   const s = def.scale;
   const root = new THREE.Group(); const model = new THREE.Group(); root.add(model); model.add(c.obj);
   c.obj.scale.setScalar(s * (type === 'auditor' ? 1 : 1));
   // per-type silhouettes (characters.md Fix 10): Security cap brim (Marksman), fire helmet + air cylinder (Lobber), riot
   // visor + bulk (Warden); hide the gear each model carries that isn't ours
-  if (type === 'warden') c.obj.scale.set(s * 1.055, s, s * 1.055);
+  if (type === 'warden' && mk === 'marksman') c.obj.scale.set(s * 1.055, s, s * 1.055);   // the old body needed widening
   const HIDE = { marksman: /pistol/, lobber: /flashlight/, warden: /machinegun|shotgun|pistol/ }[type];
   // colour the later nights' people: Halden whites, divers in black rubber, the Archivist sooted, Weil in Registrar grey
   const TINT = { witness: [1.0, 0.95, 0.9] }[type];
@@ -239,7 +291,7 @@ export function spawnEnemy(type, x, z) {
   }
   // guns that came without textures render as flat placeholder yellow: make them gunmetal
   for (const m of c.mats) if (/pistol|shotgun/.test(m.name)) { m.map = null; m.color.set(0x1c1e22); m.metalness = 0.65; m.roughness = 0.42; m.needsUpdate = true; }
-  const civ = mk === 'civ_m' || mk === 'civ_f' || mk === 'informant';
+  const civ = /^(civ_|cm\d|cf\d|informant)/.test(mk);
   for (const m of c.mats) addRim(m, type === 'auditor' ? 0xff5a30 : 0xff9a1a, civ || m.alphaTest > 0 ? 0 : 0.3, 0.8);
   if (type === 'lobber') {
     // three green caps that face the camera: grenades, from above (characters.md Fix 5)
@@ -280,7 +332,7 @@ export function spawnEnemy(type, x, z) {
 }
 
 function spawnDrone(type, def, x, z) {
-  const V = droneVisual(def.drone);
+  const V = (DRONE_KEY[type] && A.gltf[DRONE_KEY[type]]) ? meshyDrone(type) : droneVisual(def.drone);
   const root = new THREE.Group(); root.add(V.g); G.scene.add(root);
   const hb = bar(); root.add(hb.bg); root.add(hb.fg);
   const s = def.drone === 'lamp' ? 2.6 : 1;

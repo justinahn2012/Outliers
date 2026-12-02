@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { textTex, behindFade } from './kit2.js';
 import { G } from './state.js';
 import { A } from './assets.js';
-import { placeModel } from './meshyprops.js';
+import { placeModel, instanced, modelGeo } from './meshyprops.js';
 
 const darkMetal = () => new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.55, metalness: 0.7 });
 const tick = (C, fn) => { const prev = C.L.updateExtra; C.L.updateExtra = (dt, center) => { if (prev) prev(dt, center); fn(dt, center); }; };
@@ -24,6 +24,17 @@ export function rails(C, H, x0, z0, x1, z1) {
 // a boxcar on its trucks; `office` opens a lit door on one flank (a waybill office: a search spot)
 export function boxcar(C, H, x, z, ry, label, office = false, col = 0x4a2a22) {
   const g = new THREE.Group();
+  if (A.gltf.s_boxcar) {
+    // the Meshy boxcar (rusty riveted steel, ladder, bogies), long side along z, with its painted label and (office) lit door
+    const M = modelGeo('s_boxcar', { d: 12.2 }, Math.PI / 2), m = new THREE.Mesh(M.geo, M.mat); m.userData.noBatch = true; C.L.noBatch.push(m); g.add(m);
+    const hw = M.size.x / 2 + 0.03, tex = textTex(H, label, { fg: '#e6dccb', bg: '#3a2219', size: 46 });
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.7), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })); p.position.set(s * hw, M.size.y * 0.72, -2.6); p.rotation.y = s * Math.PI / 2; g.add(p); }
+    if (office) { const door = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.05, 0.55), toneMapped: false })); door.position.set(hw + 0.01, 2.0, 2.2); door.rotation.y = Math.PI / 2; g.add(door); }
+    g.position.set(x, 0, z); g.rotation.y = ry; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); C.scene.add(g);
+    H.stat(x, 2, z, 1.5, 2, 6.1, ry);
+    if (office) { const ox = x + Math.cos(ry) * 2.4 + Math.sin(ry) * 2.2, oz = z - Math.sin(ry) * 2.4 + Math.cos(ry) * 2.2; C.addSpot(ox, 1.6, oz, 0xffc27a, 9, 7, 2); return [ox, oz]; }
+    return null;
+  }
   const shell = new THREE.MeshStandardMaterial({ color: new THREE.Color(col).multiplyScalar(1.6), roughness: 0.5, metalness: 0.35 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.9, 3.0, 12), shell); body.position.y = 2.25; g.add(body);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.16, 12.1), darkMetal()); roof.position.y = 3.83; g.add(roof);
@@ -71,6 +82,11 @@ export function printer(C, H, x, z, ry = 0) {
 
 // filing cabinets in a row along x (paper: she reads them, can't lift them)
 export function cabinets(C, H, x0, x1, z, ry = 0) {
+  {
+    // the Meshy cabinet (dented grey steel, brass label holders), drawers to the camera, one draw for the row
+    const n = Math.floor((x1 - x0) / 0.95), list = []; for (let i = 0; i < n; i++) list.push([x0 + 0.45 + i * 0.95, 0, z, (i * 7 % 3 - 1) * 0.03]);
+    if (instanced(C, 's_cabinet', { h: 1.5 }, list)) { H.stat((x0 + x1) / 2, 0.75, z, (x1 - x0) / 2, 0.75, 0.36); return; }
+  }
   const m = new THREE.MeshStandardMaterial({ color: 0x55594f, roughness: 0.55, metalness: 0.5 });
   const n = Math.floor((x1 - x0) / 0.95), im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 1.5, 0.7), m, n);
   for (let i = 0; i < n; i++) im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x0 + 0.45 + i * 0.95, 0.75, z));
@@ -134,10 +150,12 @@ export function tableSet(C, H, x, z) {
 export function cells(C, H, x0, x1, z0, z1, rowStep = 3.2, keep = []) {
   const n0 = [];
   for (let z = z0 + 1; z < z1 - 1; z += rowStep) for (let x = x0 + 0.6; x < x1 - 0.6; x += 0.9) for (let y = 0; y < 2; y++) { if (keep.some(([qx, qz, qr]) => Math.hypot(qx - x, qz - z) < qr)) continue; n0.push([x, 0.45 + y * 0.9, z]); }
-  const geo = new THREE.BoxGeometry(0.6, 0.6, 0.66);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x2c1e12, roughness: 0.35, metalness: 0.55, emissive: new THREE.Color(1, 0.55, 0.12), emissiveIntensity: 0.14 });
+  // (a Meshy drawer model was tried here: under the stacks' amber light it read as cardboard; the dark glowing cells stay)
+  const MC = null;
+  const geo = MC ? MC.geo.clone().translate(0, -MC.size.y / 2, 0) : new THREE.BoxGeometry(0.6, 0.6, 0.66);
+  const mat = MC ? Object.assign(MC.mat.clone(), { emissive: new THREE.Color(1, 0.55, 0.12), emissiveIntensity: 0.14 }) : new THREE.MeshStandardMaterial({ color: 0x2c1e12, roughness: 0.35, metalness: 0.55, emissive: new THREE.Color(1, 0.55, 0.12), emissiveIntensity: 0.14 });
   const im = new THREE.InstancedMesh(geo, mat, n0.length), M = new THREE.Matrix4(), col = new THREE.Color();
-  n0.forEach((p, i) => { im.setMatrixAt(i, M.makeTranslation(p[0], p[1], p[2])); const k = Math.random(); im.setColorAt(i, col.setRGB(0.25 + k * 0.75, 0.22 + k * 0.6, 0.2 + k * 0.4)); });
+  n0.forEach((p, i) => { im.setMatrixAt(i, M.makeTranslation(p[0], p[1], p[2])); const k = Math.random(); im.setColorAt(i, MC ? col.setRGB(0.2 + k * 0.22, 0.23 + k * 0.24, 0.28 + k * 0.26) : col.setRGB(0.25 + k * 0.75, 0.22 + k * 0.6, 0.2 + k * 0.4)); });   // frosted steel, some rimed more than others
   im.castShadow = im.receiveShadow = true; C.scene.add(im);
   const frost = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ color: 0xcfe4f2, roughness: 0.6, transparent: true, opacity: 0.18, depthWrite: false })); frost.rotation.x = -Math.PI / 2; frost.position.set((x0 + x1) / 2, 0.02, (z0 + z1) / 2); C.scene.add(frost); C.L.noBatch.push(frost);
   for (let z = z0 + 1; z < z1 - 1; z += rowStep) { const runs = []; let a = null; for (let x = x0 + 0.6; x < x1 - 0.6; x += 0.9) { const k = keep.some(([qx, qz, qr]) => Math.hypot(qx - x, qz - z) < qr); if (!k) a = a ?? x; else if (a != null) { runs.push([a, x - 0.9]); a = null; } } if (a != null) runs.push([a, x1 - 1.5]); for (const [p, q] of runs) H.stat((p + q) / 2, 0.9, z, (q - p) / 2 + 0.45, 0.9, 0.48); }
@@ -288,6 +306,8 @@ export function floodMast(C, H, x, z, h = 11, col = 0xd8f2ff, aim = 0) {
 // office desks in a grid (with a chair each), one instanced draw per part
 export function desks(C, H, x0, x1, z0, z1, sx = 3.2, sz = 3.0, keep = []) {
   const pts = []; for (let x = x0 + sx / 2; x < x1; x += sx) for (let z = z0 + sz / 2; z < z1; z += sz) if (!keep.some(([qx, qz, qr]) => Math.hypot(qx - x, qz - z) < qr)) pts.push([x, z]);
+  // the Meshy desk (grey steel, brown top, an old terminal, papers): one draw for the whole floor
+  if (instanced(C, 's_desk', { w: 1.55 }, pts.map(([x, z], i) => [x, 0, z, (i % 3 - 1) * 0.06]))) return;
   const top = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.06, 0.8), new THREE.MeshStandardMaterial({ color: 0x4d3a28, roughness: 0.7 }), pts.length);
   const base = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.72, 0.7), new THREE.MeshStandardMaterial({ color: 0x3a3a36, roughness: 0.6, metalness: 0.4 }), pts.length);
   const chair = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.9, 0.45), new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.6 }), pts.length);
@@ -299,6 +319,11 @@ export function desks(C, H, x0, x1, z0, z1, sx = 3.2, sz = 3.0, keep = []) {
 
 // an old gas lamp (Tidelines, analog): iron post, a glass lantern, a warm pool
 export function gasLamp(C, H, x, z) {
+  if (placeModel(C, 's_gaslamp', x, 0, z, { h: 4.0 })) {
+    // Meshy lamp: fluted iron post, a four-sided lantern at 83% of its height; the flame glows inside it
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.26), H.glowMat(2.6, 1.9, 1.0)); glass.position.set(x, 3.32, z); C.scene.add(glass);
+    H.statCyl(x, 1.6, z, 0.14, 3.2); C.addSpot(x, 3.3, z, 0xffb070, 11, 12, 2); return;
+  }
   const iron = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6, metalness: 0.7 });
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 3.2, 8), iron); post.position.set(x, 1.6, z); post.castShadow = true; C.scene.add(post);
   const glass = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.34), H.glowMat(2.6, 1.9, 1.0)); glass.position.set(x, 3.4, z); C.scene.add(glass);

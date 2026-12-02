@@ -8,6 +8,16 @@ const BASIN = [['crate', 'barrel'], ['barrel', 'barrel'], ['box', 'box'], ['crat
 
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
 
+// each later night mixes in its own things to throw (Meshy props; they load only on that night)
+const THEME = {
+  2: [['ledgers', 'ledgers'], ['filecart'], ['ledgers', 'box'], ['filecart', 'ledgers']],
+  3: [['churn', 'churn'], ['luggage'], ['churn', 'crate'], ['filecart']],
+  4: [['barrier2'], ['barrier2', 'trash'], ['barrier2']],
+  5: [['buoy'], ['lobsterpot', 'lobsterpot'], ['buoy', 'lobsterpot'], ['lobsterpot', 'crate']],
+  6: [['gurney'], ['medcart'], ['gurney', 'medcart'], ['medcart', 'box']],
+  8: [['serverrack'], ['filecart', 'box'], ['serverrack', 'serverrack'], ['filecart']],
+  9: [['strongbox'], ['ticker'], ['strongbox', 'ledgers'], ['ticker', 'strongbox']],
+};
 export function scatterProps(W, CH) {
   if (W.empty) return;
   const gates = W.gates || [];
@@ -69,7 +79,8 @@ export function scatterProps(W, CH) {
       const e = edges[Math.floor(R() * edges.length)]; if (!e) break;
       const t = R(), x = e[1] + (e[3] - e[1]) * t, z = e[2] + (e[4] - e[2]) * t;
       const before = out.length;
-      put(sets[Math.floor(R() * sets.length)], x, z);
+      const TH = THEME[CH && CH.num];
+      put(TH && R() < 0.42 ? TH[Math.floor(R() * TH.length)] : sets[Math.floor(R() * sets.length)], x, z);
       placed += out.length - before;
       // open yards and plazas get a few loose things off the walls too
       if ((kind === 'plaza' || kind === 'yard' || kind === 'pier' || kind === 'island') && R() < 0.25) {

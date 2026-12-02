@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { G } from './state.js';
 
 const TYPES = { counter: 1, marksman: 1, lobber: 1, warden: 1 };
+// how far the band must stand off the arm bone: the Lobber's padded sleeves and the Warden's armour are thicker
+const ARM = { lobber: 1.45, warden: 1.25 };
 export function makeTape(scene) {
   const N = 6 * 16, geo = new THREE.BoxGeometry(1, 1, 1);
   const hot = new Float32Array(N); geo.setAttribute('aHot', new THREE.InstancedBufferAttribute(hot, 1));
@@ -26,7 +28,7 @@ export function makeTape(scene) {
       for (const [U, Fo] of [[B.lU, B.lF], [B.rU, B.rF]]) {
         if (!U || !Fo) continue;
         U.getWorldPosition(A); Fo.getWorldPosition(B2); D.subVectors(B2, A); const len = D.length() || 0.3; D.normalize(); Q.setFromUnitVectors(Y, D);
-        for (const t of [0.55, 0.8]) { P.copy(A).addScaledVector(D, len * t); M.compose(P, Q, S.set(0.125 * sc, 0.08 * sc, 0.125 * sc)); im.setMatrixAt(n, M); hot[n++] = k; }
+        for (const t of [0.55, 0.8]) { P.copy(A).addScaledVector(D, len * t); const w = 0.125 * sc * (ARM[e.type] || 1); M.compose(P, Q, S.set(w, 0.08 * sc, w)); im.setMatrixAt(n, M); hot[n++] = k; }
       }
       Q2.copy(e.root.quaternion); F.set(0, 0, 1).applyQuaternion(Q2);
       if (B.spine) { B.spine.getWorldPosition(P); P.addScaledVector(F, -0.15 * sc); P.y += 0.12 * sc; M.compose(P, Q2, S.set(0.32 * sc, 0.08 * sc, 0.02)); im.setMatrixAt(n, M); hot[n++] = k; }
