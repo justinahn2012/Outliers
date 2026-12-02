@@ -31,6 +31,7 @@ ACT=2 python3 -I music/compose.py /tmp/sfxdl/fs && ACT=2 python3 -I music/build_
 - Null (Iris) and Census troopers + motion capture: Microsoft Rocketbox Avatar Library (MIT)
 - Civilians (Moth's uncounted, the informant): Rocketbox Male_Adult_18 and Female_Adult_14 (MIT)
 - Extra motion capture (angry idles, injured walk/run, crouch idles): Rocketbox animation library (MIT)
+- The Archivist and the Abacus frame: generated with Meshy on a paid plan (owned outright); the Archivist plays the Rocketbox clips through a load-time retarget
 - Facades: Poly Haven large_red_bricks, factory_brick, painted_plaster_wall (CC0)
 - Auditor heavy armour: Mixamo "Vanguard" (via three.js examples; Adobe Mixamo terms)
 - Engine: three.js (MIT), cannon-es (MIT)

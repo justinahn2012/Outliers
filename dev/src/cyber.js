@@ -56,7 +56,7 @@ const adRect = (i) => new THREE.Vector4((i % 4) * 0.25, 1 - (512 + Math.floor(i 
 
 
 // ------------------------------------------------------------------ TAG atlas: 8 x 8 slots of 128 x 32, white on clear (tinted per instance)
-const TAG = { norec: 29, census: { counter: 0, marksman: 1, lobber: 2, warden: 3, clerk: 4, auditor: 5, lamplighter: 6, informant: 11 }, null: 8, nullName: 9, out: 10, civ: 12, halden: 19, locked: 20, obj: 21 };
+const TAG = { norec: 29, census: { counter: 0, marksman: 1, lobber: 2, warden: 3, clerk: 4, auditor: 5, lamplighter: 6, informant: 11, archivist: 32, deputy: 33, weil: 34, orderly: 35, diver: 36, camera: 37, corrector: 38, witness: 11 }, null: 8, nullName: 9, out: 10, civ: 12, halden: 19, locked: 20, obj: 21 };
 const PROP_SLOT = { trash: 21, trashR: 21, barrel: 22, drum: 22, crate: 23, box: 23, barrier: 24, car: 25, utility: 25, bag: 26, fire: 26, container: 27, spinner: 30, skydrone: 31, chunk: 28, wallslab: 28, riotshield: 24, cagedoor: 24 };
 function buildTagAtlas() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d');
@@ -78,6 +78,8 @@ function buildTagAtlas() {
   const census = (i, kind, label) => slot(i, () => { glyph(kind); drawLedger(x, label, 32, 2, 10, '#fff', { ghost: 0.12 }); x.globalAlpha = 0.75; drawTally(x, String(1000 + Math.floor(R() * 8999)), 33, 13, 7, '#fff'); x.globalAlpha = 1; });
   census(0, 'solid', 'COUNTER'); census(1, 'chevron', 'MARKSMAN'); census(2, 'dash', 'LOBBER'); census(3, 'double', 'WARDEN');
   census(4, 'diamond', 'CLERK'); census(5, 'dial', 'AUDITOR'); census(6, 'solid', 'LAMPLIGHTER');
+  // the later nights' people (they used to fall back to COUNTER)
+  census(32, 'dial', 'ARCHIVIST'); census(33, 'dial', 'DEPUTY'); census(34, 'dial', 'REGISTRAR'); census(35, 'solid', 'ORDERLY'); census(36, 'dash', 'DIVER'); census(37, 'diamond', 'LIVE'); census(38, 'solid', 'CORRECTOR');
   slot(8, () => { x.lineWidth = 3; for (const [a, b, sx, sy] of [[2, 2, 1, 1], [126, 2, -1, 1], [2, 30, 1, -1], [126, 30, -1, -1]]) { x.beginPath(); x.moveTo(a + sx * 14, b); x.lineTo(a, b); x.lineTo(a, b + sy * 9); x.stroke(); } });
   slot(9, () => { x.lineWidth = 3; for (const [a, b, sx, sy] of [[2, 2, 1, 1], [126, 2, -1, 1], [2, 30, 1, -1], [126, 30, -1, -1]]) { x.beginPath(); x.moveTo(a + sx * 14, b); x.lineTo(a, b); x.lineTo(a, b + sy * 9); x.stroke(); }
     // NULL in blocky pixels, with dropped cells

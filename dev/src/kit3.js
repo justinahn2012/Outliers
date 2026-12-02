@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { textTex, behindFade } from './kit2.js';
 import { G } from './state.js';
+import { A } from './assets.js';
 
 const darkMetal = () => new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.55, metalness: 0.7 });
 const tick = (C, fn) => { const prev = C.L.updateExtra; C.L.updateExtra = (dt, center) => { if (prev) prev(dt, center); fn(dt, center); }; };
@@ -174,6 +175,36 @@ export function liveWall(C, H, x, y, z, ry, w, h, caption = 'REGISTRAR C. WEIL Â
 
 // the Abacus: the Harbour Exchange's counting frame, rods of amber beads in a brass frame, every record in reach
 export function abacus(C, H, x, z, w = 14, h = 7) {
+  const src = A.gltf.abacus;
+  if (!src) return abacusBoxes(C, H, x, z, w, h);
+  // the Harbour Exchange's counting frame (Meshy model, 1.9 units wide): brass and cast iron, laurels, a dial on the crown.
+  // Its recessed panel spans x +-0.72, y 0.22..0.70 (model units, from the ground), panel face at z -0.06.
+  const s = (w * 0.95) / 1.9;
+  const frame = src.scene.clone(true); frame.scale.setScalar(s); frame.position.set(x, 0, z); frame.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(frame); frame.position.y -= bb.min.y; frame.position.x -= (bb.min.x + bb.max.x) / 2 - x; frame.position.z -= (bb.min.z + bb.max.z) / 2 - z;
+  frame.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.noBatch = true; C.L.noBatch.push(o); if (o.material) { o.material = o.material.clone(); o.material.envMapIntensity = 1.8; o.material.metalness = 0.55; o.material.roughness = 0.85; } } });
+  C.scene.add(frame);
+  const iw = 0.7 * s * 2, y0 = 0.25 * s, y1 = 0.67 * s, zr = z - 0.02 * s;
+  const brass = new THREE.MeshStandardMaterial({ color: 0x7a6236, roughness: 0.3, metalness: 0.9 });
+  const rods = 9, beads = [], M = new THREE.Matrix4(), R = 0.19, step = 0.44;
+  for (let r = 0; r < rods; r++) { const y = y0 + r * (y1 - y0) / (rods - 1); const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, iw, 6), brass); rod.rotation.z = Math.PI / 2; rod.position.set(x, y, zr); C.scene.add(rod); for (let k = 0; k < 10; k++) beads.push([r, k, y]); }
+  const mat = new THREE.MeshStandardMaterial({ color: 0x2a1a0c, roughness: 0.3, metalness: 0.2, emissive: new THREE.Color(1, 0.55, 0.12), emissiveIntensity: 0.6 });
+  const im = new THREE.InstancedMesh(new THREE.SphereGeometry(R, 12, 8), mat, beads.length); im.scale.set(1, 1, 1); C.scene.add(im); C.L.noBatch.push(im);
+  const home = (k) => (k < 5 ? -iw / 2 + 0.35 + k * step : iw / 2 - 0.35 - (9 - k) * step);
+  const pos = beads.map(([r, k]) => home(k));
+  const place = () => beads.forEach(([r, k, y], i) => im.setMatrixAt(i, M.makeTranslation(x + pos[i], y, zr)));
+  place(); im.instanceMatrix.needsUpdate = true;
+  H.stat(x, 0.55 * s, z, w * 0.95 / 2, 0.55 * s, 0.09 * s);
+  // beads drift along their rods: the count never sits still
+  tick(C, (dt) => { if (Math.random() < 0.3) { const i = Math.floor(Math.random() * beads.length), k = beads[i][1]; const tgt = home(k) + (Math.random() < 0.5 ? 0 : (k < 5 ? 1 : -1) * iw * 0.3); pos[i] += (tgt - pos[i]) * 0.5; place(); im.instanceMatrix.needsUpdate = true; } mat.emissiveIntensity = (G.abacusGlow ?? 0.6); });
+  C.addSpot(x, 0.55 * s, z + 3.5, 0xff9a1a, 18, 16, 2);
+  C.addSpot(x, 1.25 * s, z + 3.5, 0xffd8a0, 26, 14, 2);   // a warm wash on the crown and its dial
+  C.addSpot(x - 0.85 * s, 0.6 * s, z + 3, 0xffc890, 14, 10, 2); C.addSpot(x + 0.85 * s, 0.6 * s, z + 3, 0xffc890, 14, 10, 2);   // the columns
+  return { im, mat };
+}
+
+// the earlier stand-in, kept as a fallback if the model is missing
+function abacusBoxes(C, H, x, z, w, h) {
   const brass = new THREE.MeshStandardMaterial({ color: 0x6a5530, roughness: 0.35, metalness: 0.9 });
   const frame = [[w, 0.4, 0, h], [w, 0.4, 0, 0.4], [0.4, h, -w / 2, h / 2], [0.4, h, w / 2, h / 2]];
   for (const [fw, fh, fx, fy] of frame) { const b = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, 0.5), brass); b.position.set(x + fx, fy, z); b.castShadow = true; C.scene.add(b); }

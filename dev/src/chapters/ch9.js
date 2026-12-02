@@ -42,7 +42,7 @@ const world = {
     abacus(C, H, 0, -182, 18, 8);
     for (const [lx, lz] of [[-10, -164], [10, -164], [-10, -176], [10, -176], [0, -170]]) C.addSpot(lx, 6, lz, 0xffc27a, 10, 12, 2);
     deskLamp(C, H, -8, -176); deskLamp(C, H, 8, -176);
-    plaque(C, H, 'THE ABACUS · ALL ACCOUNTS', 0, 9.2, -187.6, 0, 6, 0.8, '#ffd7a0', '#14100a');
+    plaque(C, H, 'THE ABACUS · ALL ACCOUNTS', 0, 0.62, -181.2, 0, 5, 0.55, '#ffd7a0', '#14100a');   // a brass nameplate on the plinth
     countBoard(C, H, 15.6, 6, -172, -Math.PI / 2, 10, 4, () => `${fmt(count())}`);
   },
 };

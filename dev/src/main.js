@@ -458,7 +458,7 @@ function damageEnemy(e, dmg, dir, force, src) {
   // the Archivist carries his fire on his back: a hit from behind splits the tank
   if (e.type === 'archivist' && dir && src !== 'surge') {
     const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), dl = Math.hypot(dir.x, dir.z) || 1;
-    if ((dir.x * fx + dir.z * fz) / dl > 0.35) { dmg *= 2.5; num(_v2.set(e.body.position.x, 2.8, e.body.position.z), 'TANK HIT', 'crit', 1.2); FX.explosion(_v2.set(e.body.position.x - fx * 0.5, 1.4, e.body.position.z - fz * 0.5), 2); if (!G.saidTank) { G.saidTank = true; sayList([['rem', 'The tank. Again.']]); } }
+    if ((dir.x * fx + dir.z * fz) / dl > 0.35) { dmg *= 2.5; e.tankHitT = 0.5; num(_v2.set(e.body.position.x, 2.8, e.body.position.z), 'TANK HIT', 'crit', 1.2); FX.explosion(_v2.set(e.body.position.x - fx * 0.5, 1.4, e.body.position.z - fz * 0.5), 2); if (!G.saidTank) { G.saidTank = true; sayList([['rem', 'The tank. Again.']]); } }
   }
   e.hp -= dmg; e.hpShow = 2.5; e.flinch = 0.22; e.pop = 0.08; e.hitDir = dir ? (e.hitDir || new THREE.Vector3()).set(dir.x, 0, dir.z).normalize() : e.hitDir;
   if (e.type === 'auditor' && G.mission && G.mission.kind === 'auditor1' && e.hp < e.maxHp * 0.5) { e.hp = Math.max(e.hp, e.maxHp * 0.45); startRetreat(e); }
