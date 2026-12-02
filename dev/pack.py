@@ -2,8 +2,9 @@
 # (lets the game run on hosts that won't serve .glb/.hdr, e.g. claude.ai artifacts).
 import os, base64, json
 SRC = 'assets_src'; OUT = '..'
-# the Meshy models ship in per-act packs (pack8 Act 1 + hub + present, pack9 Act 2, pack10 Act 3), loaded only when needed
-ACT_PACKS = {8: ['moth', 'tug', 'archivist', 'vat', 'rook', 'printer'], 9: ['diver', 'orderly', 'lighthouse'], 10: ['deputy', 'weil', 'abacus', 'rook']}
+# the Meshy models ship in packs per act (pack8 Act 1, pack9 Act 2, pack10 Act 3) and pack11 (Moth's people), loaded only when needed
+ACT_PACKS = {8: ['tug', 'informant', 'archivist', 'vat', 'rook', 'printer'], 9: ['diver', 'orderly', 'lighthouse'], 10: ['deputy', 'weil', 'abacus', 'rook'],
+             11: ['moth', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'dash', 'informant']}
 MESHY = {m + '.glb' for v in ACT_PACKS.values() for m in v}
 for n, ms in ACT_PACKS.items():
     with open(f'{OUT}/pack{n}.js', 'w') as o:

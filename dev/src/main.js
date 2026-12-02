@@ -24,7 +24,7 @@ import { createHero, updateHeroVisual, blendLocomotion } from './hero.js';
 import { makeScarf } from './scarf.js';
 import { spawnEnemy, removeEnemy, updateEnemyVisual, setRagdoll, setEnemyGlow, ETYPES } from './enemies.js';
 import { initInput, moveVector, input } from './input.js';
-import { loadAssets, A, makeCharacter, addRim, RETARGET } from './assets.js';
+import { loadAssets, A, makeCharacter, addRim, RETARGET, MODEL_SEX } from './assets.js';
 import { Powers, Shock, Front, sharedHaloTexture as sharedHalo } from './powers.js';
 import { ZONES, GATES, zoneAt, rectOf } from './level.js';
 import { CHAPTER, NIGHT, goNight, NIGHT_LIST, nightOpen, ENDINGS, fragTotalAll, fragCount as fragsIn } from './chapters/index.js';
@@ -275,9 +275,10 @@ async function boot() {
   world.addContactMaterial(new CANNON.ContactMaterial(G.charMat, G.charMat, { friction: 0, restitution: 0 }));
   world.addContactMaterial(new CANNON.ContactMaterial(G.charMat, G.propMat, { friction: 0.02, restitution: 0.05 }));
   hero = createHero(); G.scarf = makeScarf(scene, hero);
+  loadProgress();   // before the people: who's home in the parlor depends on the save
   spawnNPCs();
   G.hero = hero;
-  loadProgress(); applyStats(false); hero.hp = hero.maxHp; hero.focus = hero.maxFocus; buildFragments();
+  applyStats(false); hero.hp = hero.maxHp; hero.focus = hero.maxFocus; buildFragments();
   { const st = ZONES[PROG.checkpoint || 0].start; hero.body.position.set(st[0], 0.85, st[1]); }
   resetProps();
   syncPowerButtons();
@@ -2766,13 +2767,18 @@ function clearCrowd() { for (const v of CROWD) scene.remove(v.root); CROWD.lengt
 const NPCS = []; G.npcs = NPCS;
 const NPC_LOOK = { rook: ['m', [0.62, 0.6, 0.58]], moth: ['m', [0.55, 0.45, 0.36]], kid: ['f', [1.05, 0.92, 0.86]], dash: ['m', [0.8, 0.85, 0.95]], informant: ['m', [0.7, 0.66, 0.6]], uncounted: [null, [0.72, 0.64, 0.56]], iris: ['f', [0.9, 0.85, 1.0]], weil: ['f', [0.8, 0.8, 0.88]] };
 function spawnNPCs() {
-  let k = 0;
+  let k = 0; const uncK = [0, 0];
   for (const N of level.npcs || []) {
     if (N.need && !(PROG.nights[N.need] && PROG.nights[N.need].done)) continue;
-    const look = NPC_LOOK[N.who] || NPC_LOOK.uncounted, fem = N.f ?? (look[0] ? look[0] === 'f' : (k % 2 === 1)), pre = fem ? 'f' : 'm';
-    // Rook and Moth have their own (Meshy) bodies; everyone else is a tinted civilian
-    const own = !N.model && A.gltf[N.who] && RETARGET[N.who] && N.pose !== 'crouch' ? N.who : null;
-    const c = N.model ? makeCharacter(N.model, N.clips || { idle: 'aud_idle' }) : own ? makeCharacter(own, { idle: `${own}:m_idle_neutral_01` }) : makeCharacter(fem ? 'civ_f' : 'civ_m', { idle: N.pose === 'crouch' ? `${pre}_crouch_idle` : `${pre}_idle_neutral_01` });
+    const look = NPC_LOOK[N.who] || NPC_LOOK.uncounted, fem = N.f ?? (look[0] ? look[0] === 'f' : false), pre = fem ? 'f' : 'm';   // the uncounted are men unless marked f
+    // Moth's people, Rook and Dash have their own (Meshy) bodies; the uncounted alternate between four; else a tinted civilian
+    let own = null;
+    if (!N.model) {
+      own = N.who === 'uncounted' ? (fem ? ['unc_f1', 'unc_f2'] : ['unc_m1', 'unc_m2'])[(uncK[fem ? 1 : 0]++) % 2] : N.who;
+      if (!(A.gltf[own] && RETARGET[own])) own = null;
+    }
+    const ownClip = own && `${own}:${MODEL_SEX[own] || 'm'}_${N.pose === 'crouch' ? 'crouch_idle' : 'idle_neutral_01'}`;
+    const c = N.model ? makeCharacter(N.model, N.clips || { idle: 'aud_idle' }) : own ? makeCharacter(own, { idle: ownClip }) : makeCharacter(fem ? 'civ_f' : 'civ_m', { idle: N.pose === 'crouch' ? `${pre}_crouch_idle` : `${pre}_idle_neutral_01` });
     if (N.model) c.obj.scale.setScalar(N.scale || 1);
     const tint = N.tint || look[1];
     if (!N.model && !own) for (const m of c.mats) if (m.color && !(m.alphaTest > 0) && /body/.test(m.name)) m.color.multiply(new THREE.Color(...tint));

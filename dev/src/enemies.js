@@ -20,7 +20,7 @@ export const ETYPES = {
   lobber:   { hp: 55,  speed: 3.2, mass: 85,  scale: 1.04, model: 'lobber',   clips: MALE,   stagger: 14, grip: true, label: 'LOBBER', walkRef: 1.5, runRef: 5.0 },
   auditor:  { hp: 520, speed: 2.5, mass: 650, scale: 1.62, model: 'auditor',  clips: { idle: 'aud_idle', walk: 'aud_walk', run: 'aud_run' }, stagger: 9999, grip: false, label: 'AUDITOR', walkRef: 1.3, runRef: 4.0 },
   warden:   { hp: 95,  speed: 2.7, mass: 110, scale: 1.08, model: 'marksman', clips: MALE,   stagger: 26, grip: true, label: 'WARDEN', walkRef: 1.5, runRef: 5.0, shield: true },
-  informant:{ hp: 40,  speed: 5.6, mass: 70,  scale: 0.97, model: 'civ_m',  clips: CIVM,   stagger: 6,  grip: true, label: 'INFORMANT', walkRef: 1.5, runRef: 5.0 },
+  informant:{ hp: 40,  speed: 5.6, mass: 70,  scale: 0.97, model: 'informant', clips: { idle: 'informant:m_idle_neutral_01', walk: 'informant:m_walk_cool_01', run: 'informant:m_run_fast_01', hwalk: 'informant:m_walk_bruised', hrun: 'informant:m_run_injured' },   stagger: 6,  grip: true, label: 'INFORMANT', walkRef: 1.5, runRef: 5.0 },
   clerk:    { hp: 26,  speed: 4.4, mass: 10,  scale: 1.0,  drone: 'clerk', stagger: 1, grip: true, label: 'CLERK', hover: 2.5 },
   lamplighter: { hp: 640, speed: 3.0, mass: 400, scale: 1.0, drone: 'lamp', stagger: 9999, grip: false, label: 'LAMPLIGHTER', hover: 7.5, boss: true },
   // later nights
@@ -160,7 +160,7 @@ function makeRifle() {
 const padMat = new THREE.MeshStandardMaterial({ color: 0x150b00, emissive: 0xffa040, emissiveIntensity: 1.8 });
 
 // the Meshy cast only loads on its own nights; anywhere else (a debug spawn) they fall back to their old bodies
-const FALLBACK = { archivist: ['marksman', MALE], deputy: ['marksman2', FEMALE], weil: ['civ_f', { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' }], orderly: ['counter', MALE], diver: ['lobber', MALE] };
+const FALLBACK = { archivist: ['marksman', MALE], deputy: ['marksman2', FEMALE], weil: ['civ_f', { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' }], orderly: ['counter', MALE], diver: ['lobber', MALE], informant: ['civ_m', CIVM] };
 export function spawnEnemy(type, x, z) {
   const def = ETYPES[type];
   if (def.drone) return spawnDrone(type, def, x, z);
@@ -239,7 +239,7 @@ export function spawnEnemy(type, x, z) {
   }
   // guns that came without textures render as flat placeholder yellow: make them gunmetal
   for (const m of c.mats) if (/pistol|shotgun/.test(m.name)) { m.map = null; m.color.set(0x1c1e22); m.metalness = 0.65; m.roughness = 0.42; m.needsUpdate = true; }
-  const civ = def.model === 'civ_m' || def.model === 'civ_f';
+  const civ = mk === 'civ_m' || mk === 'civ_f' || mk === 'informant';
   for (const m of c.mats) addRim(m, type === 'auditor' ? 0xff5a30 : 0xff9a1a, civ || m.alphaTest > 0 ? 0 : 0.3, 0.8);
   if (type === 'lobber') {
     // three green caps that face the camera: grenades, from above (characters.md Fix 5)

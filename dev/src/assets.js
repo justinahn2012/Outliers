@@ -13,16 +13,24 @@ export const A = { gltf: {}, clips: {}, tex: {}, env: null, ready: false };
 const MODELS = ['iris', 'counter', 'marksman', 'marksman2', 'lobber', 'auditor', 'civ_m', 'civ_f', 'trashcan', 'barrel_red', 'barrel_blue', 'crate', 'barrier', 'covered_car',
   'utility_box', 'trashbag', 'cardboard', 'hydrant', 'street_lamp', 'fire_barrel',
   // the Meshy-made cast and set pieces (rigged to a 3ds Max Biped; motion retargeted from the Rocketbox clips at load)
-  'archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug'];
+  'archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug',
+  'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'dash', 'informant'];
 // Meshy models are only parsed on the nights that use them (their textures are big; a phone shouldn't decode them all)
-export const MESHY_MODELS = ['archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug'];
-const ACT_PACK = { 0: 'pack8.js', 1: 'pack8.js', 2: 'pack8.js', 3: 'pack8.js', 10: 'pack8.js', 4: 'pack9.js', 5: 'pack9.js', 6: 'pack9.js', 7: 'pack10.js', 8: 'pack10.js', 9: 'pack10.js' };
-const NIGHT_MODELS = { 0: ['moth'], 1: ['tug'], 2: ['archivist', 'vat', 'rook'], 3: ['printer'], 5: ['diver'], 6: ['orderly', 'lighthouse'], 7: ['rook'], 8: ['deputy'], 9: ['weil', 'abacus'], 10: ['moth'] };
+export const MESHY_MODELS = ['archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'dash', 'informant'];
+// which Meshy packs a night fetches: pack8 Act 1 set, pack9 Act 2, pack10 Act 3, pack11 Moth's people (parlor, the Recount, the present)
+const NIGHT_PACKS = { 0: ['pack11.js'], 1: ['pack8.js'], 2: ['pack8.js'], 3: ['pack8.js'], 5: ['pack9.js'], 6: ['pack9.js'], 7: ['pack10.js', 'pack11.js'], 8: ['pack10.js'], 9: ['pack10.js'], 10: ['pack11.js'] };
+const NIGHT_MODELS = { 0: ['moth', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'informant'], 1: ['tug', 'informant'], 2: ['archivist', 'vat', 'rook'], 3: ['printer'], 5: ['diver'], 6: ['orderly', 'lighthouse'],
+  7: ['rook', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2'], 8: ['deputy'], 9: ['weil', 'abacus'], 10: ['moth', 'dash'] };
 // Meshy characters: which Rocketbox body their clips are sampled from, and which clips they need
 const MCLIPS = ['m_idle_angry_01', 'm_walk_cool_01', 'm_run_fast_01', 'm_walk_bruised', 'm_run_injured'], FCLIPS = ['f_idle_angry_01', 'f_walk_cool_01', 'f_run_fast_01', 'f_walk_bruised', 'f_run_injured'];
 export const RETARGET = { archivist: { src: 'counter', clips: MCLIPS }, orderly: { src: 'counter', clips: MCLIPS }, diver: { src: 'counter', clips: MCLIPS },
   deputy: { src: 'civ_f', clips: FCLIPS }, weil: { src: 'civ_f', clips: ['f_idle_neutral_01', ...FCLIPS.slice(1)] },
-  rook: { src: 'counter', clips: ['m_idle_neutral_01', 'm_walk_cool_01'] }, moth: { src: 'counter', clips: ['m_idle_neutral_01', 'm_walk_cool_01', 'm_crouch_idle'] } };
+  rook: { src: 'counter', clips: ['m_idle_neutral_01', 'm_walk_cool_01'] }, moth: { src: 'counter', clips: ['m_idle_neutral_01', 'm_walk_cool_01', 'm_crouch_idle'] },
+  unc_m1: { src: 'counter', clips: ['m_idle_neutral_01', 'm_crouch_idle'] }, unc_m2: { src: 'counter', clips: ['m_idle_neutral_01', 'm_crouch_idle'] },
+  unc_f1: { src: 'civ_f', clips: ['f_idle_neutral_01', 'f_crouch_idle'] }, unc_f2: { src: 'civ_f', clips: ['f_idle_neutral_01', 'f_crouch_idle'] }, kid: { src: 'civ_f', clips: ['f_idle_neutral_01', 'f_crouch_idle'] },
+  dash: { src: 'counter', clips: ['m_idle_neutral_01', 'm_crouch_idle'] },
+  informant: { src: 'counter', clips: ['m_idle_neutral_01', 'm_walk_cool_01', 'm_run_fast_01', 'm_walk_bruised', 'm_run_injured', 'm_crouch_idle'] } };
+export const MODEL_SEX = { rook: 'm', moth: 'm', dash: 'm', informant: 'm', kid: 'f', unc_m1: 'm', unc_m2: 'm', unc_f1: 'f', unc_f2: 'f' };
 // clips for a Meshy body are made the first time that body is used (a night only pays for its own cast)
 const _rtDst = {};
 export function clipFor(ck) {
@@ -55,7 +63,7 @@ export async function loadAssets(onProgress, night) {
   let done = 0;
   const tick = () => { done++; onProgress && onProgress(done / total); };
   for (const p of PACKS) { try { await loadScript(p); } catch (e) { /* loose files fallback */ } tick(); }
-  if (want.size && ACT_PACK[night]) { try { await loadScript(ACT_PACK[night]); } catch (e) { /* loose files */ } }
+  if (want.size) for (const pk of NIGHT_PACKS[night] || []) { try { await loadScript(pk); } catch (e) { /* loose files */ } }
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
   const tl = new THREE.TextureLoader();
   const parseGLB = async (name) => gl.parseAsync(await getBuf(name), '');
