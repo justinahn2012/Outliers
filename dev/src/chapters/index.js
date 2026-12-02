@@ -20,10 +20,10 @@ import { PARLOR } from './parlor.js';
 
 export const NIGHTS = { 0: PARLOR, 1: CH1, 2: CH2, 3: CH3, 4: CH4, 5: CH5, 6: CH6, 7: CH7, 8: CH8, 9: CH9, 10: PRESENT };
 export const NIGHT_LIST = [
-  { n: 1, act: 1, title: 'HARROW ST & PIER 9', at: [0.44, 0.6], line: 'The count sweep. The door you fixed. The way to Moth\'s.' },
+  { n: 1, act: 1, title: 'HARROW ST & PIER 9', at: [0.44, 0.6], artAt: [0.37, 0.585], line: 'The count sweep. The door you fixed. The way to Moth\'s.' },
   { n: 2, act: 1, title: 'THE DEPOSITORY', at: [0.2, 0.47], line: 'The city\'s last paper, the night they pulped it.' },
-  { n: 3, act: 1, title: 'THE TALLYFIELD', at: [0.7, 0.42], line: 'The Morning Count, and the printer nobody updated.' },
-  { n: 4, act: 2, title: 'THE DIAGONAL', at: [0.52, 0.27], line: 'Weil on every wall. A van with your file in it.' },
+  { n: 3, act: 1, title: 'THE TALLYFIELD', at: [0.7, 0.42], artAt: [0.15, 0.115], line: 'The Morning Count, and the printer nobody updated.' },
+  { n: 4, act: 2, title: 'THE DIAGONAL', at: [0.52, 0.27], artAt: [0.52, 0.315], line: 'Weil on every wall. A van with your file in it.' },
   { n: 5, act: 2, title: 'THE TIDELINES', at: [0.24, 0.74], line: 'Under the agreed sea. Tables still set.' },
   { n: 6, act: 2, title: 'HALDEN INSTITUTE', at: [0.83, 0.86], line: 'The island. The chair. The tape.' },
   { n: 7, act: 3, title: 'THE RECOUNT', at: [0.5, 0.5], line: 'Final Count at dawn on the fourth day.' },

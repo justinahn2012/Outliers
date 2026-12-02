@@ -282,8 +282,16 @@ async function boot() {
   { const st = ZONES[PROG.checkpoint || 0].start; hero.body.position.set(st[0], 0.85, st[1]); }
   resetProps();
   syncPowerButtons();
+  titleArt();
   btn.disabled = false; titleButtons();
   requestAnimationFrame(frame);
+}
+
+// a painted title for each night (art_nN.webp, in that night's pack); without it the live city shows through as before
+function titleArt() {
+  const b = window.__AP && window.__AP[`art_n${NIGHT}.webp`]; if (!b) return;
+  const el = $('title'); el.classList.add('art');
+  el.style.backgroundImage = `linear-gradient(180deg, rgba(4,4,10,0.1) 0%, rgba(4,4,10,0.22) 28%, rgba(4,4,10,0.62) 42%, rgba(4,4,12,0.9) 58%, rgba(4,4,12,0.96) 100%), url(data:image/webp;base64,${b})`;
 }
 
 // counter-gravity for anything held or under psionic thrust, every substep
@@ -3310,48 +3318,63 @@ function chartInfo() {
   if (open && fn) $('chartinfo').innerHTML += `<br><span style="color:#8a7a62;font-size:12px;letter-spacing:1px">MEMORIES TAKEN BACK ${fg} / ${fn}</span>`;
   $('chartgo').disabled = !open; $('chartgo').style.opacity = open ? 1 : 0.4;
 }
-function drawChart() {
-  const cv = $('chartc'), d = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
-  cv.width = W * d; cv.height = H * d; const x = cv.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0);
-  let sd = 7; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-  const P = (u, v) => [u * W, v * H];
+// Moth's chart: a painted chart (art_chart.webp, pack11) under the labels and the nights; the ink drawing is the fallback
+let chartImg = null;
+function chartArt() {
+  if (chartImg) return chartImg.complete && chartImg.naturalWidth ? chartImg : null;
+  const b = window.__AP && window.__AP['art_chart.webp']; if (!b) return null;
+  chartImg = new Image(); chartImg.onload = () => { if (!$('chart').classList.contains('hidden')) drawChart(); }; chartImg.src = 'data:image/webp;base64,' + b; return null;
+}
+const chartAt = N => (chartArt() && N.artAt) || N.at;   // a few nights sit elsewhere on the painting (the Tallyfield is its rail yard)
+function chartBase(x, W, H, P, r) {
+  const ink = 'rgba(38,26,18,', sea = '#b9b39b';
   x.fillStyle = '#d9ccad'; x.fillRect(0, 0, W, H);
   // the Sound (south and east), the harbour bay, the agreed sea over the old basin
-  const ink = 'rgba(38,26,18,', sea = '#b9b39b';
-  x.fillStyle = sea; x.beginPath(); x.moveTo(0, H * 0.82);
-  for (let i = 0; i <= 20; i++) { const u = i / 20; x.lineTo(u * W, H * (0.78 - 0.18 * u * u) + Math.sin(u * 17) * 6); }
+  x.fillStyle = sea; x.beginPath(); x.moveTo(...P(0, 0.82));
+  for (let i = 0; i <= 20; i++) { const u = i / 20, [px, py] = P(u, 0.78 - 0.18 * u * u); x.lineTo(px, py + Math.sin(u * 17) * 6); }
   x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fill();
   x.beginPath(); x.moveTo(...P(0.3, 0.84)); x.bezierCurveTo(...P(0.3, 0.66), ...P(0.58, 0.64), ...P(0.6, 0.76)); x.lineTo(...P(0.6, 0.86)); x.closePath(); x.fill();
   x.save(); x.strokeStyle = ink + '0.35)'; x.lineWidth = 1; for (let k = 0; k < 40; k++) { const u = 0.08 + k * 0.006; x.beginPath(); x.moveTo(...P(u, 0.64)); x.lineTo(...P(u + 0.2, 0.86)); x.stroke(); } x.restore();
   x.strokeStyle = ink + '0.85)'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(...P(0.04, 0.62)); x.bezierCurveTo(...P(0.1, 0.6), ...P(0.3, 0.6), ...P(0.34, 0.66)); x.stroke();
-  x.font = '600 10px Georgia, serif'; x.fillStyle = ink + '0.7)'; x.fillText('the old basin (agreed sea)', ...P(0.06, 0.72));
   // Halden island and the ferry line
-  x.fillStyle = '#cfc3a4'; x.strokeStyle = ink + '0.9)'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(...P(0.83, 0.88), W * 0.09, H * 0.045, -0.2, 0, 6.29); x.fill(); x.stroke();
+  x.fillStyle = '#cfc3a4'; x.strokeStyle = ink + '0.9)'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(...P(0.83, 0.88), P(0.09, 0)[0] - P(0, 0)[0], P(0, 0.045)[1] - P(0, 0)[1], -0.2, 0, 6.29); x.fill(); x.stroke();
   x.setLineDash([4, 5]); x.beginPath(); x.moveTo(...P(0.45, 0.7)); x.quadraticCurveTo(...P(0.65, 0.92), ...P(0.76, 0.88)); x.stroke(); x.setLineDash([]);
   // streets: a loose ink grid and the Diagonal
   x.strokeStyle = ink + '0.22)'; x.lineWidth = 1;
   for (let k = 0; k < 14; k++) { const v = 0.05 + k * 0.045; x.beginPath(); x.moveTo(...P(0.02, v)); x.lineTo(...P(0.98, v + (r() - 0.5) * 0.02)); x.stroke(); }
   for (let k = 0; k < 12; k++) { const u = 0.04 + k * 0.085; x.beginPath(); x.moveTo(...P(u, 0.03)); x.lineTo(...P(u + (r() - 0.5) * 0.03, 0.7 - 0.1 * u)); x.stroke(); }
   x.strokeStyle = ink + '0.75)'; x.lineWidth = 3; x.beginPath(); x.moveTo(...P(0.06, 0.06)); x.lineTo(...P(0.94, 0.5)); x.stroke();
-  x.font = 'italic 600 11px Georgia, serif'; x.fillStyle = ink + '0.85)';
-  for (const [t, u, v] of [['Harrow', 0.36, 0.56], ['Customs Quay', 0.06, 0.44], ['Registry', 0.3, 0.17], ['Exchange', 0.58, 0.09], ['the Tallyfield', 0.68, 0.36], ['Pier 9', 0.4, 0.68], ['Halden', 0.79, 0.94], ['THE SOUND', 0.62, 0.97]]) x.fillText(t, ...P(u, v));
   // compass
   x.save(); x.translate(...P(0.9, 0.08)); x.strokeStyle = ink + '0.8)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, -16); x.lineTo(4, 0); x.lineTo(0, 16); x.lineTo(-4, 0); x.closePath(); x.stroke(); x.fillStyle = ink + '0.9)'; x.font = '700 10px Georgia'; x.fillText('N', -3, -19); x.restore();
+}
+window.__chartRef = (w, h, oy, hh) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); let sd = 7; chartBase(x, w, h, (u, v) => [u * w, oy + v * hh], () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }); return c.toDataURL('image/png'); };
+function drawChart() {
+  const cv = $('chartc'), d = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  cv.width = W * d; cv.height = H * d; const x = cv.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0);
+  let sd = 7; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  const P = (u, v) => [u * W, v * H];
+  const ink = 'rgba(38,26,18,', art = chartArt();
+  if (art) { const k = Math.max(W / art.naturalWidth, H / art.naturalHeight), iw = art.naturalWidth * k, ih = art.naturalHeight * k; x.drawImage(art, (W - iw) / 2, (H - ih) / 2, iw, ih); }
+  else chartBase(x, W, H, P, r);
+  const write = (t, px, py) => { if (art) { x.save(); x.lineJoin = 'round'; x.strokeStyle = 'rgba(238,228,204,0.9)'; x.lineWidth = 3.5; x.strokeText(t, px, py); x.restore(); } x.fillText(t, px, py); };
+  x.font = '600 10px Georgia, serif'; x.fillStyle = ink + (art ? '0.85)' : '0.7)'); write('the old basin (agreed sea)', ...P(0.06, art ? 0.8 : 0.72));
+  x.font = 'italic 600 11px Georgia, serif'; x.fillStyle = ink + '0.85)';
+  for (const [t, u, v] of [['Harrow', art ? 0.26 : 0.36, art ? 0.535 : 0.56], ['Customs Quay', 0.06, 0.44], ['Registry', 0.3, 0.17], ['Exchange', 0.58, 0.09], ['the Tallyfield', art ? 0.05 : 0.68, art ? 0.07 : 0.36], ['Pier 9', 0.4, 0.68], ['Halden', 0.79, 0.94], ['THE SOUND', 0.62, 0.97]]) write(t, ...P(u, v));
   // the nights
   for (const N of NIGHT_LIST) {
-    const [px, py] = P(N.at[0], N.at[1]), open = nightOpen(N.n, PROG.nights), done = PROG.nights[N.n] && PROG.nights[N.n].done;
-    x.globalAlpha = open ? 1 : 0.35;
+    const [px, py] = P(...chartAt(N)), open = nightOpen(N.n, PROG.nights), done = PROG.nights[N.n] && PROG.nights[N.n].done;
+    x.globalAlpha = open ? 1 : art ? 0.62 : 0.35;
     if (N.n === chartSel) { x.strokeStyle = '#7b4dff'; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 17, 0, 6.29); x.stroke(); }
     x.fillStyle = done ? '#2a1a12' : '#e8dcc0'; x.strokeStyle = '#2a1a12'; x.lineWidth = 2; if (!open) x.setLineDash([3, 3]);
     x.beginPath(); x.arc(px, py, 11, 0, 6.29); x.fill(); x.stroke(); x.setLineDash([]);
     x.fillStyle = done ? '#e8dcc0' : '#2a1a12'; x.font = '700 12px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(N.n), px, py + 0.5);
-    x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = '700 9px sans-serif'; x.fillStyle = '#2a1a12'; x.fillText(N.title, px + 14, py - 8);
+    x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = '700 9px sans-serif'; x.fillStyle = '#2a1a12'; const tw = x.measureText(N.title).width; write(N.title, px + 14 + tw > W - 4 ? px - 14 - tw : px + 14, py - 8);   // near the right edge the name goes on the left
     x.globalAlpha = 1;
   }
 }
 $('chartc').addEventListener('pointerdown', (ev) => {
   const cv = $('chartc'), rc = cv.getBoundingClientRect(), u = (ev.clientX - rc.left) / rc.width, v = (ev.clientY - rc.top) / rc.height;
-  let best = null, bd = 1e9; for (const N of NIGHT_LIST) { const dd = Math.hypot((N.at[0] - u) * rc.width, (N.at[1] - v) * rc.height); if (dd < bd) { bd = dd; best = N; } }
+  let best = null, bd = 1e9; for (const N of NIGHT_LIST) { const a = chartAt(N), dd = Math.hypot((a[0] - u) * rc.width, (a[1] - v) * rc.height); if (dd < bd) { bd = dd; best = N; } }
   if (best && bd < 40) { chartSel = best.n; sfx.ui(); drawChart(); chartInfo(); }
 });
 $('chartback').addEventListener('click', () => { sfx.ui(); $('chart').classList.add('hidden'); });
