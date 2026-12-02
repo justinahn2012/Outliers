@@ -24,12 +24,14 @@ const MODELS = ['iris', 'counter', 'marksman', 'marksman2', 'lobber', 'auditor',
   // set pieces
   's_boxcar', 's_cabinet', 's_desk', 's_gaslamp', 's_tattoochair', 's_bench',
   // the city's people: three men and three women besides the two Rocketbox civilians (every night)
-  'cm1', 'cm2', 'cm3', 'cf1', 'cf2', 'cf3'];
+  'cm1', 'cm2', 'cm3', 'cf1', 'cf2', 'cf3',
+  // Dash's refrigeration suit (the Auditor), playing the Mixamo clips through the retarget
+  'auditor_m'];
 // Meshy models are only parsed on the nights that use them (their textures are big; a phone shouldn't decode them all)
-export const MESHY_MODELS = ['archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'dash', 'informant', 'corrector', 'camera', 'p_ledgers', 'p_filecart', 'p_churn', 'p_luggage', 'p_barrier2', 'p_buoy', 'p_lobsterpot', 'p_gurney', 'p_medcart', 'p_serverrack', 'p_strongbox', 'p_ticker', 's_boxcar', 's_cabinet', 's_desk', 's_gaslamp', 's_tattoochair', 's_bench'];
+export const MESHY_MODELS = ['archivist', 'abacus', 'deputy', 'weil', 'orderly', 'diver', 'rook', 'moth', 'vat', 'lighthouse', 'printer', 'tug', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'dash', 'informant', 'corrector', 'camera', 'p_ledgers', 'p_filecart', 'p_churn', 'p_luggage', 'p_barrier2', 'p_buoy', 'p_lobsterpot', 'p_gurney', 'p_medcart', 'p_serverrack', 'p_strongbox', 'p_ticker', 's_boxcar', 's_cabinet', 's_desk', 's_gaslamp', 's_tattoochair', 's_bench', 'auditor_m'];
 // which Meshy packs a night fetches: pack8 Act 1 set, pack9 Act 2, pack10 Act 3, pack11 Moth's people (parlor, the Recount, the present)
 const NIGHT_PACKS = { 0: ['pack11.js'], 1: ['pack8.js'], 2: ['pack8.js'], 3: ['pack8.js'], 4: ['pack9.js'], 5: ['pack9.js'], 6: ['pack9.js'], 7: ['pack10.js', 'pack11.js'], 8: ['pack10.js'], 9: ['pack10.js'], 10: ['pack11.js'] };
-const NIGHT_MODELS = { 0: ['moth', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'informant', 's_tattoochair', 's_bench'], 1: ['tug', 'informant'], 2: ['archivist', 'vat', 'rook', 'p_ledgers', 'p_filecart'], 3: ['printer', 'p_churn', 'p_luggage', 'p_filecart', 's_boxcar', 's_cabinet', 's_desk'], 4: ['corrector', 'p_barrier2'], 5: ['diver', 'p_buoy', 'p_lobsterpot', 's_gaslamp'], 6: ['orderly', 'lighthouse', 'p_gurney', 'p_medcart', 's_cabinet', 's_desk'],
+const NIGHT_MODELS = { 0: ['moth', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'informant', 's_tattoochair', 's_bench'], 1: ['tug', 'informant', 'auditor_m'], 2: ['archivist', 'vat', 'rook', 'p_ledgers', 'p_filecart'], 3: ['printer', 'p_churn', 'p_luggage', 'p_filecart', 's_boxcar', 's_cabinet', 's_desk', 'auditor_m'], 4: ['corrector', 'p_barrier2'], 5: ['diver', 'p_buoy', 'p_lobsterpot', 's_gaslamp'], 6: ['orderly', 'lighthouse', 'p_gurney', 'p_medcart', 's_cabinet', 's_desk'],
   7: ['rook', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 's_gaslamp'], 8: ['deputy', 'p_serverrack', 'p_filecart', 's_cabinet'], 9: ['weil', 'abacus', 'camera', 'p_strongbox', 'p_ticker', 'p_ledgers', 's_desk'], 10: ['moth', 'dash'] };
 // Meshy characters: which Rocketbox body their clips are sampled from, and which clips they need
 const MCLIPS = ['m_idle_angry_01', 'm_walk_cool_01', 'm_run_fast_01', 'm_walk_bruised', 'm_run_injured'], FCLIPS = ['f_idle_angry_01', 'f_walk_cool_01', 'f_run_fast_01', 'f_walk_bruised', 'f_run_injured'];
@@ -44,6 +46,7 @@ export const RETARGET = { archivist: { src: 'counter', clips: MCLIPS },
 const CIVM_RT = ['m_idle_neutral_01', 'm_walk_cool_01', 'm_run_fast_01', 'm_walk_bruised', 'm_run_injured', 'm_crouch_idle'];
 const CIVF_RT = ['f_idle_neutral_01', 'f_walk_cool_01', 'f_run_fast_01', 'f_walk_bruised', 'f_run_injured', 'f_crouch_idle'];
 for (const k of ['cm1', 'cm2', 'cm3']) RETARGET[k] = { src: 'counter', clips: CIVM_RT };
+RETARGET.auditor_m = { src: 'auditor', clips: ['aud_idle', 'aud_walk', 'aud_run'] };
 for (const k of ['cf1', 'cf2', 'cf3']) RETARGET[k] = { src: 'civ_f', clips: CIVF_RT };
 // a civilian body: k picks from the pool (the two Rocketbox civilians plus the Meshy residents that are loaded)
 const CIV_M = ['civ_m', 'cm1', 'cm2', 'cm3'], CIV_F = ['civ_f', 'cf1', 'cf2', 'cf3'];

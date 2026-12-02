@@ -12,9 +12,17 @@ const CHILD = { Pelvis: 'Spine', Spine: 'Spine1', Spine1: 'Spine2', Spine2: 'Nec
   L_Thigh: 'L_Calf', L_Calf: 'L_Foot', L_Foot: 'L_Toe0', R_Thigh: 'R_Calf', R_Calf: 'R_Foot', R_Foot: 'R_Toe0' };
 const INHERIT = { Head: 'Neck', L_Hand: 'L_Forearm', R_Hand: 'R_Forearm', L_Toe0: 'L_Foot', R_Toe0: 'R_Foot' };
 
+// Mixamo names (the Auditor's clips) map onto the same biped slots
+const MIXAMO = { Hips: 'Pelvis', Spine: 'Spine', Spine1: 'Spine1', Spine2: 'Spine2', Neck: 'Neck', Head: 'Head',
+  LeftShoulder: 'L_Clavicle', LeftArm: 'L_UpperArm', LeftForeArm: 'L_Forearm', LeftHand: 'L_Hand', RightShoulder: 'R_Clavicle', RightArm: 'R_UpperArm', RightForeArm: 'R_Forearm', RightHand: 'R_Hand',
+  LeftUpLeg: 'L_Thigh', LeftLeg: 'L_Calf', LeftFoot: 'L_Foot', LeftToeBase: 'L_Toe0', RightUpLeg: 'R_Thigh', RightLeg: 'R_Calf', RightFoot: 'R_Foot', RightToeBase: 'R_Toe0' };
 function boneMap(root) {
   const m = {};
-  root.traverse(o => { const k = o.name.replace(/[\s:]/g, '_').replace(/^Bip0+1_/, ''); if (BONES.includes(k) && /^Bip0+1/.test(o.name)) m[k] = o; });
+  root.traverse(o => {
+    const n = o.name.replace(/[\s:]/g, '_'); let k = null;
+    if (/^Bip0+1_/.test(n)) k = n.replace(/^Bip0+1_/, ''); else if (/^mixamorig_?/.test(n)) k = MIXAMO[n.replace(/^mixamorig_?/, '')];
+    if (k && BONES.includes(k) && !m[k]) m[k] = o;
+  });
   return m;
 }
 const wq = (o) => o.getWorldQuaternion(new THREE.Quaternion());
@@ -65,6 +73,8 @@ export function retargetClip(clip, src, dst, name, fps = 30) {
     P.copy(wp(S.Pelvis)).multiplyScalar(k).applyMatrix4(parInv); P.toArray(pos, i * 3);
   }
   act.stop(); mixer.uncacheRoot(src);
+  // in place: a clip whose pelvis travels across the floor keeps its first x/z (the game moves the body)
+  for (const c of [0, 2]) { let mn = Infinity, mx = -Infinity; for (let i = 0; i < n; i++) { mn = Math.min(mn, pos[i * 3 + c]); mx = Math.max(mx, pos[i * 3 + c]); } if (mx - mn > 0.22) for (let i = 1; i < n; i++) pos[i * 3 + c] = pos[c]; }
   // restore the source pose for the next clip
   const tracks = names.map(b => new THREE.QuaternionKeyframeTrack(`${D[b].name}.quaternion`, times, vals[b]));
   tracks.push(new THREE.VectorKeyframeTrack(`${D.Pelvis.name}.position`, times, pos));

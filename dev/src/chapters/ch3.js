@@ -5,6 +5,7 @@
 import { truck, bigSign, scanArch, figure, countBoard, deskLamp, paperDrift } from '../kit2.js';
 import { rails, boxcar, gantry, printer, cabinets, liveWall, plaque, floodMast, desks } from '../kit3.js';
 import { G } from '../state.js';
+import { A } from '../assets.js';
 
 const OFFICES = [];
 const world = {
@@ -53,7 +54,7 @@ const world = {
     // the count board: the live count over the yard, a gantry where someone watches
     countBoard(C, H, -23, 7.6, -159.6, 0, 18, 6.4, () => { const n = 4118227 - (G.stats ? G.stats.kills : 0); return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}\nMORNING COUNT`; });
     gantry(C, H, -156, -126, -2.5, 6.2, true);
-    figure(C, H, 'auditor', -2.5, -138, -Math.PI / 2, { y: 6.35, model: 'auditor', clips: { idle: 'aud_idle' }, scale: 1.0 });
+    figure(C, H, 'auditor', -2.5, -138, -Math.PI / 2, { y: 6.35, model: A.gltf.auditor_m ? 'auditor_m' : 'auditor', clips: { idle: A.gltf.auditor_m ? 'auditor_m:aud_idle' : 'aud_idle' }, scale: A.gltf.auditor_m ? 0.92 : 1.0 });
   },
 };
 

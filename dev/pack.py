@@ -3,7 +3,7 @@
 import os, base64, json
 SRC = 'assets_src'; OUT = '..'
 # the Meshy models ship in packs per act (pack8 Act 1, pack9 Act 2, pack10 Act 3) and pack11 (Moth's people), loaded only when needed
-ACT_PACKS = {8: ['tug', 'informant', 'archivist', 'vat', 'rook', 'printer', 'p_ledgers', 'p_filecart', 'p_churn', 'p_luggage', 's_boxcar', 's_cabinet', 's_desk'],
+ACT_PACKS = {8: ['tug', 'informant', 'archivist', 'vat', 'rook', 'printer', 'p_ledgers', 'p_filecart', 'p_churn', 'p_luggage', 's_boxcar', 's_cabinet', 's_desk', 'auditor_m'],
              9: ['diver', 'orderly', 'lighthouse', 'corrector', 'p_barrier2', 'p_buoy', 'p_lobsterpot', 'p_gurney', 'p_medcart', 's_gaslamp', 's_cabinet', 's_desk'],
              10: ['deputy', 'weil', 'abacus', 'rook', 'camera', 'p_serverrack', 'p_filecart', 'p_strongbox', 'p_ticker', 'p_ledgers', 's_cabinet', 's_desk'],
              11: ['moth', 'unc_m1', 'unc_m2', 'unc_f1', 'unc_f2', 'kid', 'dash', 'informant', 's_tattoochair', 's_bench', 's_gaslamp']}

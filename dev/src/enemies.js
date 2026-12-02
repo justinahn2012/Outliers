@@ -18,7 +18,7 @@ export const ETYPES = {
   counter:  { hp: 60,  speed: 3.9, mass: 80,  scale: 1.0,  model: 'c_counter',  clips: MESHY('c_counter'),   stagger: 14, grip: true, label: 'COUNTER', walkRef: 1.5, runRef: 5.0 },
   marksman: { hp: 50,  speed: 3.4, mass: 75,  scale: 0.99, model: 'c_marksman', clips: MESHYF('c_marksman'), stagger: 12, grip: true, label: 'MARKSMAN', walkRef: 1.45, runRef: 5.2 },
   lobber:   { hp: 55,  speed: 3.2, mass: 85,  scale: 1.0,  model: 'c_lobber',   clips: MESHY('c_lobber'),   stagger: 14, grip: true, label: 'LOBBER', walkRef: 1.5, runRef: 5.0 },
-  auditor:  { hp: 520, speed: 2.5, mass: 650, scale: 1.62, model: 'auditor',  clips: { idle: 'aud_idle', walk: 'aud_walk', run: 'aud_run' }, stagger: 9999, grip: false, label: 'AUDITOR', walkRef: 1.3, runRef: 4.0 },
+  auditor:  { hp: 520, speed: 2.5, mass: 650, scale: 1.45, model: 'auditor_m',  clips: { idle: 'auditor_m:aud_idle', walk: 'auditor_m:aud_walk', run: 'auditor_m:aud_run' }, stagger: 9999, grip: false, label: 'AUDITOR', walkRef: 1.3, runRef: 4.0 },
   warden:   { hp: 95,  speed: 2.7, mass: 110, scale: 1.03, model: 'c_warden', clips: MESHY('c_warden'),   stagger: 26, grip: true, label: 'WARDEN', walkRef: 1.5, runRef: 5.0, shield: true },
   informant:{ hp: 40,  speed: 5.6, mass: 70,  scale: 0.97, model: 'informant', clips: { idle: 'informant:m_idle_neutral_01', walk: 'informant:m_walk_cool_01', run: 'informant:m_run_fast_01', hwalk: 'informant:m_walk_bruised', hrun: 'informant:m_run_injured' },   stagger: 6,  grip: true, label: 'INFORMANT', walkRef: 1.5, runRef: 5.0 },
   clerk:    { hp: 26,  speed: 4.4, mass: 10,  scale: 1.0,  drone: 'clerk', stagger: 1, grip: true, label: 'CLERK', hover: 2.5 },
@@ -210,7 +210,7 @@ function makeRifle() {
 const padMat = new THREE.MeshStandardMaterial({ color: 0x150b00, emissive: 0xffa040, emissiveIntensity: 1.8 });
 
 // the Meshy cast only loads on its own nights; anywhere else (a debug spawn) they fall back to their old bodies
-const FALLBACK = { counter: ['counter', MALE], marksman: ['marksman2', FEMALE], lobber: ['lobber', MALE], warden: ['marksman', MALE], archivist: ['marksman', MALE], deputy: ['marksman2', FEMALE], weil: ['civ_f', { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' }], orderly: ['counter', MALE], diver: ['lobber', MALE], informant: ['civ_m', CIVM] };
+const FALLBACK = { auditor: ['auditor', { idle: 'aud_idle', walk: 'aud_walk', run: 'aud_run' }], counter: ['counter', MALE], marksman: ['marksman2', FEMALE], lobber: ['lobber', MALE], warden: ['marksman', MALE], archivist: ['marksman', MALE], deputy: ['marksman2', FEMALE], weil: ['civ_f', { idle: 'f_idle_neutral_01', walk: 'f_walk_cool_01', run: 'f_run_fast_01', hwalk: 'f_walk_bruised', hrun: 'f_run_injured' }], orderly: ['counter', MALE], diver: ['lobber', MALE], informant: ['civ_m', CIVM] };
 export function spawnEnemy(type, x, z) {
   const def = ETYPES[type];
   if (def.drone) return spawnDrone(type, def, x, z);
@@ -231,7 +231,7 @@ export function spawnEnemy(type, x, z) {
   if (HIDE) c.obj.traverse(o => { if (o.isMesh && HIDE.test(o.material.name)) o.visible = false; });
   model.position.y = -0.85 * s;
   const B = c.bones;
-  const bones = type === 'auditor'
+  const bones = type === 'auditor' && mk === 'auditor'
     ? { rU: findBone(B, 'mixamorigRightArm'), rF: findBone(B, 'mixamorigRightForeArm'), rH: findBone(B, 'mixamorigRightHand'), lU: findBone(B, 'mixamorigLeftArm'), lF: findBone(B, 'mixamorigLeftForeArm'), lH: findBone(B, 'mixamorigLeftHand'), spine: findBone(B, 'mixamorigSpine2'), lT: findBone(B, 'mixamorigLeftUpLeg'), rT: findBone(B, 'mixamorigRightUpLeg'), lC: findBone(B, 'mixamorigLeftLeg'), rC: findBone(B, 'mixamorigRightLeg'), head: findBone(B, 'mixamorigHead') }
     : { head: findBone(B, 'Bip01_Head'), rU: findBone(B, 'Bip01_R_UpperArm'), rF: findBone(B, 'Bip01_R_Forearm'), rH: findBone(B, 'Bip01_R_Hand'), lU: findBone(B, 'Bip01_L_UpperArm'), lF: findBone(B, 'Bip01_L_Forearm'), lH: findBone(B, 'Bip01_L_Hand'), spine: findBone(B, 'Bip01_Spine2'), lT: findBone(B, 'Bip01_L_Thigh'), rT: findBone(B, 'Bip01_R_Thigh'), lC: findBone(B, 'Bip01_L_Calf'), rC: findBone(B, 'Bip01_R_Calf') };
   const hb = bar(); root.add(hb.bg); root.add(hb.fg);
@@ -247,7 +247,7 @@ export function spawnEnemy(type, x, z) {
   if (type === 'auditor') {
     // Dash Okoro: the armour is a freezer, he runs hot (characters.md). Cold enamel plates, a red visor, a back counter
     // that ticks constantly and freezes on 0001 while he targets her ("counts her as one"), two hot vents, steam.
-    c.obj.traverse(o => { if (!o.isMesh) return; if (/visor/i.test(o.name)) { o.material.emissive = new THREE.Color(0xff2a1a); o.material.emissiveIntensity = 2.0; o.material.color.setRGB(0.2, 0.02, 0.02); } else o.material.color.multiply(new THREE.Color(0.8, 0.86, 0.92)); });
+    if (mk === 'auditor') c.obj.traverse(o => { if (!o.isMesh) return; if (/visor/i.test(o.name)) { o.material.emissive = new THREE.Color(0xff2a1a); o.material.emissiveIntensity = 2.0; o.material.color.setRGB(0.2, 0.02, 0.02); } else o.material.color.multiply(new THREE.Color(0.8, 0.86, 0.92)); });
     const [cc, cx] = (() => { const c2 = document.createElement('canvas'); c2.width = 128; c2.height = 48; return [c2, c2.getContext('2d')]; })();
     const ct = new THREE.CanvasTexture(cc);
     const cm = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.12), new THREE.MeshBasicMaterial({ map: ct, toneMapped: false, transparent: true }));
@@ -255,6 +255,11 @@ export function spawnEnemy(type, x, z) {
     gear.counterPaint('4118');
     const vm = new THREE.MeshStandardMaterial({ color: 0x1a0804, emissive: 0xff5a20, emissiveIntensity: 1.5 });
     gear.vents = [0, 1].map(() => { const v = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.02), vm); G.scene.add(v); return v; });
+    if (mk !== 'auditor') {
+      // the Meshy suit: its visor slit glows red from the head bone; the counter sits out on the deeper back unit
+      gear.visor = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: new THREE.Color(1.7, 0.12, 0.08), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+      gear.visor.scale.set(0.3, 0.08, 1); G.scene.add(gear.visor); gear.counterBack = 0.36;
+    }
   }
   if (type === 'archivist') {
     // the incinerator (Meshy model: twin fuel tanks on his back, respirator, apron). He carries a lance in his right
@@ -542,9 +547,10 @@ export function updateEnemyVisual(e, dt) {
   }
   // gear placement
   if (e.gear.glow && B.rH) { B.rH.getWorldPosition(_p); e.gear.glow.position.copy(_p); e.gear.glow.material.opacity = e.dead ? 0 : (e.state === 'windup' || e.state === 'slamWind' ? 1 : 0.45) * (0.8 + Math.sin(G.rt * 20) * 0.2); }
+  if (e.gear.visor && B.head) { B.head.getWorldPosition(_p); _f.set(0, 0, 1).applyQuaternion(e.root.quaternion); e.gear.visor.position.copy(_p).addScaledVector(_f, 0.16 * e.def.scale); e.gear.visor.position.y += 0.02 * e.def.scale; _t.copy(G.camera.position).sub(_p); e.gear.visor.visible = e.fade > 0.3 && !e.dead && _t.dot(_f) > 0.25 * _t.length(); }
   if (e.gear.counter && B.spine) {
     B.spine.getWorldPosition(_p); _f.set(0, 0, 1).applyQuaternion(e.root.quaternion);
-    const cm = e.gear.counter; cm.position.copy(_p).addScaledVector(_f, -0.2 * e.def.scale); cm.position.y += 0.05 * e.def.scale; cm.quaternion.copy(e.root.quaternion); cm.rotateY(Math.PI); cm.scale.setScalar(e.def.scale); cm.visible = e.fade > 0.3;
+    const cm = e.gear.counter; cm.position.copy(_p).addScaledVector(_f, -(e.gear.counterBack || 0.2) * e.def.scale); cm.position.y += 0.05 * e.def.scale; cm.quaternion.copy(e.root.quaternion); cm.rotateY(Math.PI); cm.scale.setScalar(e.def.scale); cm.visible = e.fade > 0.3;
     const lock = !e.dead && (e.state === 'chargeWind' || e.state === 'slamWind' || e.state === 'charge' || e.state === 'slam' || e.state === 'aim');
     const txt = lock ? '0001' : String(4118 + Math.floor(G.rt * 7) % 5800).padStart(4, '0');
     if (txt !== e.counterTxt) { e.counterTxt = txt; e.gear.counterPaint(txt); }

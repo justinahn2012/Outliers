@@ -24,7 +24,7 @@ export function makeTally(scene) {
     im.material.uniforms.uTime.value = G.rt || 0;
     let n = 0;
     for (const e of G.enemies || []) {
-      if (n >= N || e.def.drone || !e.bones || !e.bones.head || e.state === 'spawn') continue;
+      if (n >= N || e.def.drone || e.type === 'auditor' || !e.bones || !e.bones.head || e.state === 'spawn') continue;   // the Auditor's count is the dial on his back
       let size = 0.18;
       if (e.dead || !e.alive) { const t = (out.get(e) || 0) + dt; out.set(e, t); if (t > 0.12) continue; size = 0.36; }   // counted out: it flares, then it's gone
       e.bones.head.getWorldPosition(H);
